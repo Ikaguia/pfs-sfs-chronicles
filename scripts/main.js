@@ -171,6 +171,9 @@ export function createChronicleForActor(actor, fixedTemplate = {}) {
       currencySpent: 0,
       finalCurrency: startingCurrency + currencyGained,
 
+      applied: false,
+      appliedItems: [],
+
       downtimeActivities: [],
       reputationGained,
       infamyGained: 0,
@@ -298,6 +301,13 @@ function activateSocietyTabListeners(societyTab, actor) {
       const updated = chronicles.filter((c) => c.id !== chronicleId);
       await actor.setFlag(MODULE_ID, "chronicles", updated);
     }
+  });
+
+  // 5B. Apply / Revert Chronicle Rewards on Character Sheet
+  list.find('[data-action="toggle-apply"]').on("click", async (ev) => {
+    ev.preventDefault();
+    const chronicleId = ev.currentTarget.closest("[data-chronicle-id]").dataset.chronicleId;
+    await toggleApplyChronicle(actor, chronicleId);
   });
 
   // 6. Chronicle to Chat (Mimics native PF2e/SF2e item-to-chat card)
@@ -460,4 +470,183 @@ async function postChronicleToChat(actor, chronicle) {
     speaker: ChatMessage.getSpeaker({ actor }),
     content: enrichedContent
   });
+}
+
+/**
+ * Applies or reverts a Chronicle Sheet's XP, Currency, Faction Reputation,
+ * and Compendium Boons on the Actor, with confirmation dialogs.
+ *
+ * @param {Actor} actor
+ * @param {string} chronicleId
+ */
+async function toggleApplyChronicle(actor, chronicleId) {
+  const isSF2e = game.system.id === "sf2e";
+  const sysConfig = isSF2e ? config.sf2e : config.pf2e;
+  const chronicles = foundry.utils.deepClone(actor.getFlag(MODULE_ID, "chronicles") || []);
+  const index = chronicles.findIndex((c) => c.id === chronicleId);
+  if (index === -1) return;
+
+  const chronicle = chronicles[index];
+  const { fixed, reporting } = chronicle;
+  const isApplied = Boolean(reporting.applied);
+  const currentNum = Number(reporting.chronicleNumber) || 0;
+
+  const xpDelta = Number(reporting.xpGained) || 0;
+  const netCurrencyDelta =
+    (Number(reporting.currencyGained) || 0) +
+    (Number(reporting.earnedIncome) || 0) -
+    (Number(reporting.currencySpent) || 0);
+  const repEntries = Object.entries(reporting.reputationGained || {});
+  const boonUuids = fixed.boons?.compendiumUuids || [];
+
+  const repSummary = repEntries.length
+    ? repEntries
+        .map(([fac, amt]) => `${sysConfig.factions?.[fac] || fac} ${Number(amt) >= 0 ? `+${amt}` : amt}`)
+        .join(", ")
+    : "None";
+
+  if (!isApplied) {
+    const confirmed = await foundry.applications.api.DialogV2.confirm({
+      window: { title: `Apply Chronicle #${currentNum}` },
+      content: `
+        <p>Apply rewards from <strong>#${currentNum} - ${Handlebars.escapeExpression(fixed.adventureName)}</strong> to <strong>${Handlebars.escapeExpression(actor.name)}</strong>?</p>
+        <ul>
+          <li><strong>XP:</strong> +${xpDelta} XP</li>
+          <li><strong>Net ${sysConfig.currencyShort}:</strong> ${netCurrencyDelta >= 0 ? `+${netCurrencyDelta}` : netCurrencyDelta} ${sysConfig.currencyShort}</li>
+          <li><strong>Reputation:</strong> ${repSummary}</li>
+          <li><strong>Compendium Boons:</strong> ${boonUuids.length}</li>
+        </ul>
+      `,
+      rejectClose: false
+    });
+    if (!confirmed) return;
+
+    await applyChronicleRewardsToActor(actor, chronicle, 1);
+    chronicle.reporting.applied = true;
+    await actor.setFlag(MODULE_ID, "chronicles", chronicles);
+    ui.notifications.info(`Applied Chronicle #${currentNum}: ${fixed.adventureName}`);
+  } else {
+    // Check if any applied chronicle has a higher Chronicle #
+    const higherApplied = chronicles.filter(
+      (c) => c.id !== chronicle.id && c.reporting?.applied && (Number(c.reporting?.chronicleNumber) || 0) > currentNum
+    );
+
+    const warningHtml = higherApplied.length
+      ? `<div style="background: #fef2f2; border: 1px solid #dc2626; color: #991b1b; padding: 8px 10px; border-radius: 4px; margin-bottom: 10px;">
+           <strong><i class="fa-solid fa-triangle-exclamation"></i> Warning: Out-of-Order Revert!</strong><br/>
+           You already have higher-numbered Chronicle Sheets applied (${higherApplied.map((c) => `#${c.reporting.chronicleNumber}`).join(", ")}). Reverting an earlier chronicle may cause XP, level, or wealth discrepancies.
+         </div>`
+      : "";
+
+    const confirmed = await foundry.applications.api.DialogV2.confirm({
+      window: { title: `Revert Chronicle #${currentNum}` },
+      content: `
+        ${warningHtml}
+        <p>Revert rewards from <strong>#${currentNum} - ${Handlebars.escapeExpression(fixed.adventureName)}</strong> on <strong>${Handlebars.escapeExpression(actor.name)}</strong>?</p>
+        <ul>
+          <li><strong>XP:</strong> ${-xpDelta} XP</li>
+          <li><strong>Net ${sysConfig.currencyShort}:</strong> ${-netCurrencyDelta >= 0 ? `+${-netCurrencyDelta}` : -netCurrencyDelta} ${sysConfig.currencyShort}</li>
+          <li><strong>Reputation:</strong> ${repEntries.length ? repEntries.map(([fac, amt]) => `${sysConfig.factions?.[fac] || fac} ${-Number(amt) >= 0 ? `+${-Number(amt)}` : -Number(amt)}`).join(", ") : "None"}</li>
+          <li><strong>Compendium Boons Removed:</strong> ${(reporting.appliedItems || []).length}</li>
+        </ul>
+      `,
+      rejectClose: false
+    });
+    if (!confirmed) return;
+
+    await applyChronicleRewardsToActor(actor, chronicle, -1);
+    chronicle.reporting.applied = false;
+    chronicle.reporting.appliedItems = [];
+    await actor.setFlag(MODULE_ID, "chronicles", chronicles);
+    ui.notifications.info(`Reverted Chronicle #${currentNum}: ${fixed.adventureName}`);
+  }
+}
+
+/**
+ * Applies (+1) or reverts (-1) XP, Currency, Reputation, and Compendium Boons on an Actor.
+ */
+async function applyChronicleRewardsToActor(actor, chronicle, direction) {
+  const isSF2e = game.system.id === "sf2e";
+  const { fixed, reporting } = chronicle;
+  const updates = {};
+
+  // 1. XP
+  const xpDelta = (Number(reporting.xpGained) || 0) * direction;
+  if (xpDelta !== 0) {
+    if (actor.system?.details?.xp?.value !== undefined) {
+      updates["system.details.xp.value"] = Math.max(0, (Number(actor.system.details.xp.value) || 0) + xpDelta);
+    } else if (actor.system?.pfs?.xp !== undefined) {
+      updates["system.pfs.xp"] = Math.max(0, (Number(actor.system.pfs.xp) || 0) + xpDelta);
+    }
+  }
+
+  // 2. Reputation (stored under system.pfs.reputation.<factionKey> in PF2e/SF2e)
+  const repMap = reporting.reputationGained || {};
+  for (const [facKey, amt] of Object.entries(repMap)) {
+    const delta = (Number(amt) || 0) * direction;
+    if (!delta) continue;
+    const keyLower = facKey.toLowerCase();
+    const pfsRep = actor.system?.pfs?.reputation || {};
+    const targetKey = keyLower in pfsRep ? keyLower : facKey in pfsRep ? facKey : keyLower;
+    const currentRep = Number(pfsRep[targetKey]) || 0;
+    updates[`system.pfs.reputation.${targetKey}`] = currentRep + delta;
+  }
+
+  // 3. Currency (SF2e Credits or PF2e Coins)
+  const netCurrency =
+    ((Number(reporting.currencyGained) || 0) +
+      (Number(reporting.earnedIncome) || 0) -
+      (Number(reporting.currencySpent) || 0)) *
+    direction;
+
+  if (netCurrency !== 0) {
+    if (isSF2e && actor.system?.currency?.credits !== undefined) {
+      updates["system.currency.credits"] = Math.max(0, (Number(actor.system.currency.credits) || 0) + netCurrency);
+    } else if (actor.inventory) {
+      const CoinsCls = game.pf2e?.coins?.Coins ?? actor.inventory.coins?.constructor;
+      if (netCurrency > 0 && typeof actor.inventory.addCoins === "function") {
+        const gp = Math.floor(netCurrency);
+        const remSp = Math.round((netCurrency - gp) * 100);
+        const sp = Math.floor(remSp / 10);
+        const cp = remSp % 10;
+        const coins = CoinsCls ? new CoinsCls({ gp, sp, cp }) : { gp, sp, cp };
+        await actor.inventory.addCoins(coins);
+      } else if (netCurrency < 0 && typeof actor.inventory.removeCoins === "function") {
+        const absVal = Math.abs(netCurrency);
+        const gp = Math.floor(absVal);
+        const remSp = Math.round((absVal - gp) * 100);
+        const sp = Math.floor(remSp / 10);
+        const cp = remSp % 10;
+        const coins = CoinsCls ? new CoinsCls({ gp, sp, cp }) : { gp, sp, cp };
+        await actor.inventory.removeCoins(coins);
+      }
+    }
+  }
+
+  if (Object.keys(updates).length) {
+    await actor.update(updates);
+  }
+
+  // 4. Compendium Boons
+  if (direction === 1) {
+    const boonUuids = fixed.boons?.compendiumUuids || [];
+    const itemsToCreate = [];
+    for (const uuid of boonUuids) {
+      const doc = await fromUuid(uuid).catch(() => null);
+      if (doc) {
+        const obj = doc.toObject();
+        delete obj._id;
+        itemsToCreate.push(obj);
+      }
+    }
+    if (itemsToCreate.length) {
+      const created = await actor.createEmbeddedDocuments("Item", itemsToCreate);
+      reporting.appliedItems = created.map((i) => i.id);
+    }
+  } else if (direction === -1) {
+    const createdIds = (reporting.appliedItems || []).filter((id) => actor.items.has(id));
+    if (createdIds.length) {
+      await actor.deleteEmbeddedDocuments("Item", createdIds);
+    }
+  }
 }

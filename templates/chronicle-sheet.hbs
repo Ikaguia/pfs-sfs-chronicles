@@ -49,9 +49,15 @@
       <div class="edit-section-grid">
         <fieldset class="chronicle-fieldset">
           <legend>Character & Chronicle Identity</legend>
-          <div class="form-row">
-            <label>Slow Track (Halves XP, Rep & {{currencyShort}})</label>
-            <input type="checkbox" name="reporting.slowTrack" {{checked chronicle.reporting.slowTrack}} />
+          <div class="form-row two-col">
+            <div>
+              <label>Slow Track (Halves XP, Rep & {{currencyShort}})</label>
+              <input type="checkbox" name="reporting.slowTrack" {{checked chronicle.reporting.slowTrack}} />
+            </div>
+            <div>
+              <label>Applied to Character Sheet</label>
+              <input type="checkbox" name="reporting.applied" {{checked chronicle.reporting.applied}} />
+            </div>
           </div>
 
           <div class="form-row">

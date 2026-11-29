@@ -42,6 +42,15 @@
         </div>
 
         <div class="item-controls">
+          {{#if ../canEdit}}
+            <a data-action="toggle-apply" data-tooltip="{{#if c.reporting.applied}}Revert Chronicle Rewards{{else}}Apply Chronicle Rewards{{/if}}" style="{{#if c.reporting.applied}}color: #b45309;{{else}}color: #15803d;{{/if}}">
+              {{#if c.reporting.applied}}
+                <i class="fa-solid fa-rotate-left"></i>
+              {{else}}
+                <i class="fa-solid fa-check-double"></i>
+              {{/if}}
+            </a>
+          {{/if}}
           <a data-action="view-chronicle" data-tooltip="Examine Sheet"><i class="fa-solid fa-eye"></i></a>
           {{#if ../canEdit}}
             <a data-action="edit-chronicle" data-tooltip="PF2E.EditItemTitle"><i class="fa-solid fa-fw fa-edit"></i></a>

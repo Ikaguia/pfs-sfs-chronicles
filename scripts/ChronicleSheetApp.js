@@ -539,6 +539,10 @@ export class ChronicleSheetApp extends HandlebarsApplicationMixin(ApplicationV2)
           expanded.reporting.slowTrack !== undefined &&
           Boolean(expanded.reporting.slowTrack) !== Boolean(chronicle.reporting.slowTrack);
 
+        if (expanded.reporting.applied !== undefined) {
+          chronicle.reporting.applied = Boolean(expanded.reporting.applied);
+        }
+
         // Apply Slow Track, Starting values, and Spent values first so auto-calculated baselines update
         if (expanded.reporting.slowTrack !== undefined) {
           chronicle.reporting.slowTrack = Boolean(expanded.reporting.slowTrack);
