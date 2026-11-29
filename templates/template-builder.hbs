@@ -106,7 +106,7 @@
 
     <!-- 4. REPUTATION -->
     <fieldset class="chronicle-fieldset">
-      <legend>Reputation Rewards</legend>
+      <legend>Reputation & Downtime</legend>
       <div class="form-row">
         <label>Main Faction Reputation Gained</label>
         <input type="number" name="fixed.reputation.mainFactionGain" value="{{fixed.reputation.mainFactionGain}}" placeholder="{{mainFactionRepPlaceholder}}" />
@@ -124,6 +124,11 @@
           <button type="button" data-action="removeFaction" data-index="{{idx}}" class="icon-danger"><i class="fa-solid fa-trash"></i></button>
         </div>
       {{/each}}
+
+      <div class="form-row">
+        <label>Downtime Days Gained</label>
+        <input type="number" name="fixed.downtimeDays" value="{{fixed.downtimeDays}}" placeholder="{{downtimePlaceholder}}" min="0" />
+      </div>
     </fieldset>
 
     <!-- 5. BOONS, ITEMS & KEEPSAKES -->

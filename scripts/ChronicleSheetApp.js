@@ -150,6 +150,7 @@ export class ChronicleSheetApp extends HandlebarsApplicationMixin(ApplicationV2)
     const typeConfig = sysConfig.adventureTypes[chronicle.fixed.type] ?? sysConfig.adventureTypes.scenario;
     const adventureIdPlaceholder = typeConfig.idPlaceholder || "#1-01";
     const mainFactionRepPlaceholder = typeConfig.rep ?? 4;
+    const downtimePlaceholder = typeConfig.downtime ?? 8;
     const societyFactions = sysConfig.factions || {};
 
     // Compute list of levels inside [levelMin, levelMax] for the Payout Table
@@ -167,6 +168,15 @@ export class ChronicleSheetApp extends HandlebarsApplicationMixin(ApplicationV2)
     // Determine Subtier/Level payout display (top-right box of official sheets)
     const levelPayouts = this._getSubtierPayouts(chronicle, typeConfig, sysConfig);
 
+    // Effective Downtime Days (uses fixed value or type default, halved on Slow Track)
+    const rawDowntime = chronicle.fixed.downtimeDays;
+    const baseDowntime = (rawDowntime !== null && rawDowntime !== undefined && rawDowntime !== "")
+      ? Number(rawDowntime)
+      : (typeConfig.downtime ?? 8);
+    const effectiveDowntime = chronicle.reporting.slowTrack
+      ? Math.floor(baseDowntime * 0.5)
+      : baseDowntime;
+
     return {
       chronicle,
       isSF2e,
@@ -180,6 +190,8 @@ export class ChronicleSheetApp extends HandlebarsApplicationMixin(ApplicationV2)
       adventureTypes,
       adventureIdPlaceholder,
       mainFactionRepPlaceholder,
+      downtimePlaceholder,
+      effectiveDowntime,
       societyFactions,
       payoutLevels,
       resolvedBoons,

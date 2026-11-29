@@ -286,7 +286,7 @@
         </fieldset>
 
         <fieldset class="chronicle-fieldset">
-          <legend>Reputation Rewards</legend>
+          <legend>Reputation & Downtime</legend>
           <div class="form-row">
             <label>Main Faction Reputation Gain</label>
             <input type="number" name="fixed.reputation.mainFactionGain" value="{{chronicle.fixed.reputation.mainFactionGain}}" placeholder="{{mainFactionRepPlaceholder}}" />
@@ -304,6 +304,11 @@
               <button type="button" data-action="removeFaction" data-index="{{idx}}" class="icon-danger"><i class="fa-solid fa-trash"></i></button>
             </div>
           {{/each}}
+
+          <div class="form-row">
+            <label>Downtime Days Gained</label>
+            <input type="number" name="fixed.downtimeDays" value="{{chronicle.fixed.downtimeDays}}" placeholder="{{downtimePlaceholder}}" min="0" />
+          </div>
         </fieldset>
 
         <fieldset class="chronicle-fieldset">
@@ -482,10 +487,11 @@
 
           <!-- Reputation / Infamy -->
           <div class="paper-block">
-            <div class="block-bar">Reputation / Infamy</div>
+            <div class="block-bar">Reputation / Infamy &amp; Downtime</div>
             <div class="block-content rep-body">
+              <span><strong>Downtime:</strong> {{effectiveDowntime}} Days</span>
               {{#each chronicle.reporting.reputationGained as |amount facId|}}
-                <span>{{#unless @first}}, {{/unless}}<strong>{{#if (lookup ../societyFactions facId)}}{{lookup ../societyFactions facId}}{{else}}{{facId}}{{/if}}:</strong> +{{amount}} Reputation</span>
+                <span> | <strong>{{#if (lookup ../societyFactions facId)}}{{lookup ../societyFactions facId}}{{else}}{{facId}}{{/if}}:</strong> +{{amount}} Reputation</span>
               {{/each}}
               {{#if chronicle.reporting.infamyGained}}
                 <span class="infamy-tag"> | <strong>Infamy:</strong> +{{chronicle.reporting.infamyGained}}</span>

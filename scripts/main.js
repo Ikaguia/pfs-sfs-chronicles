@@ -113,6 +113,7 @@ export function createChronicleForActor(actor, fixedTemplate = {}) {
       adventureId: "#1-01",
       chronicleCode: "",
       levelRange: "1-4",
+      downtimeDays: null,
       isInfinite: false,
       storeUrl: "",
       summaryText: "",
@@ -379,7 +380,14 @@ async function postChronicleToChat(actor, chronicle) {
     }
   );
 
-  // Format reputation string
+  // Format reputation & downtime strings
+  const typeConfig = sysConfig.adventureTypes?.[fixed.type] ?? sysConfig.adventureTypes?.scenario;
+  const rawDowntime = fixed.downtimeDays;
+  const baseDowntime = (rawDowntime !== null && rawDowntime !== undefined && rawDowntime !== "")
+    ? Number(rawDowntime)
+    : (typeConfig?.downtime ?? 8);
+  const downtimeDays = reporting.slowTrack ? Math.floor(baseDowntime * 0.5) : baseDowntime;
+
   const repEntries = Object.entries(reporting.reputationGained || {});
   const repSummary = repEntries.length
     ? repEntries
@@ -416,7 +424,7 @@ async function postChronicleToChat(actor, chronicle) {
 
       <div class="card-content">
         <p>
-          <strong>Rewards:</strong> +${reporting.xpGained} XP, +${reporting.currencyGained} ${sysConfig.currencyShort}
+          <strong>Rewards:</strong> +${reporting.xpGained} XP, +${reporting.currencyGained} ${sysConfig.currencyShort}, ${downtimeDays} Downtime Days
           ${repSummary ? ` | <strong>Reputation:</strong> ${repSummary}` : ""}
           ${reporting.infamyGained ? ` | <strong>Infamy:</strong> +${reporting.infamyGained}` : ""}
         </p>

@@ -76,6 +76,7 @@ export class TemplateBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
         levelRange: "1-4",
         levelMin: 1,
         levelMax: 4,
+        downtimeDays: null,
         isInfinite: false,
         storeUrl: "",
         summaryText: "",
@@ -120,9 +121,9 @@ export class TemplateBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
 
     // Dynamic placeholder hint for Adventure ID based on selected type
     const adventureIdPlaceholder = typeConfig.idPlaceholder || "#1-01";
-
-    // Default XP / Main Faction Reputation placeholder based on Adventure Type
+    // Default XP / Main Faction Reputation / Downtime placeholders based on Adventure Type
     const mainFactionRepPlaceholder = typeConfig.rep ?? 4;
+    const downtimePlaceholder = typeConfig.downtime ?? 8;
 
     // Official Society Factions dropdown options
     const societyFactions = sysConfig.factions;
@@ -160,6 +161,7 @@ export class TemplateBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
       adventureTypes,
       adventureIdPlaceholder,
       mainFactionRepPlaceholder,
+      downtimePlaceholder,
       societyFactions,
       payoutLevels,
       resolvedBoons,
