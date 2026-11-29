@@ -1,0 +1,180 @@
+<div class="builder-scroll-container {{#if isSF2e}}theme-sf2e{{else}}theme-pf2e{{/if}}">
+
+  <!-- TOP ACTION BAR -->
+  <div class="chronicle-toolbar">
+    <div class="mode-badge">
+      <i class="fa-solid fa-wand-magic-sparkles"></i> Fixed Adventure Template Authoring
+    </div>
+
+    <div class="toolbar-actions">
+      <button type="button" data-action="saveWorldJournal" class="chronicle-ctrl-btn">
+        <i class="fa-solid fa-floppy-disk"></i> {{#if hasJournal}}Update World Journal{{else}}Save to World Journals{{/if}}
+      </button>
+      {{#if isGM}}
+        <button type="button" data-action="exportToCompendium" class="chronicle-ctrl-btn primary">
+          <i class="fa-solid fa-box-archive"></i> Export to Compendium
+        </button>
+      {{/if}}
+    </div>
+  </div>
+
+  <p class="hint" style="margin-bottom: 10px;">
+    Configure the fixed scenario fields below. Once saved as a Journal or exported to the Compendium, players and GMs can drag it directly onto any character's <strong>Society Tab</strong>.
+  </p>
+
+  <div class="edit-section-grid">
+    <!-- 1. CORE METADATA -->
+    <fieldset class="chronicle-fieldset">
+      <legend>Adventure Identity</legend>
+      <div class="form-row two-col">
+        <div>
+          <label>Adventure Type</label>
+          <select name="fixed.type">
+            {{selectOptions adventureTypes selected=fixed.type}}
+          </select>
+        </div>
+        <div>
+          <label>Adventure ID</label>
+          <input type="text" name="fixed.adventureId" value="{{fixed.adventureId}}" placeholder="{{adventureIdPlaceholder}}" />
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label>Adventure Name</label>
+        <input type="text" name="fixed.adventureName" value="{{fixed.adventureName}}" placeholder="Midnights in Maro" />
+      </div>
+
+      <div class="form-row three-col">
+        <div>
+          <label>Level Range (Min – Max)</label>
+          <div class="level-range-inputs">
+            <input type="number" name="fixed.levelMin" value="{{fixed.levelMin}}" min="1" max="20" placeholder="Min" />
+            <span>to</span>
+            <input type="number" name="fixed.levelMax" value="{{fixed.levelMax}}" min="1" max="20" placeholder="Max" />
+          </div>
+        </div>
+        <div>
+          <label>Chronicle Code</label>
+          <input type="text" name="fixed.chronicleCode" value="{{fixed.chronicleCode}}" placeholder="C0D3" />
+        </div>
+        <div class="checkbox-align">
+          <label>Infinite Content?</label>
+          <input type="checkbox" name="fixed.isInfinite" {{checked fixed.isInfinite}} />
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label>Paizo / Infinite Store Link</label>
+        <input type="url" name="fixed.storeUrl" value="{{fixed.storeUrl}}" placeholder="https://paizo.com/products/..." />
+      </div>
+    </fieldset>
+
+    <!-- 2. SUMMARY & INLINE CHECKBOXES -->
+    <fieldset class="chronicle-fieldset">
+      <legend>Adventure Summary & Checkboxes</legend>
+      <p class="hint">Click <strong>+ Add Checkbox</strong> to insert <code>&#123;&#123;check:id&#125;&#125;</code> tokens anywhere in the summary narrative.</p>
+      <div class="form-row">
+        <textarea name="fixed.summaryText" rows="7" style="width: 100%;">{{fixed.summaryText}}</textarea>
+      </div>
+
+      <div class="sub-list-header">
+        <span>Scenario Summary Checkboxes</span>
+        <button type="button" data-action="addSummaryCheckbox" class="mini-btn"><i class="fa-solid fa-plus"></i> Add Checkbox</button>
+      </div>
+      {{#each fixed.summaryCheckboxes as |cb idx|}}
+        <div class="inline-row">
+          <input type="hidden" name="fixed.summaryCheckboxes.{{idx}}.id" value="{{cb.id}}" />
+          <code>&#123;&#123;check:{{cb.id}}&#125;&#125;</code>
+          <input type="text" name="fixed.summaryCheckboxes.{{idx}}.label" value="{{cb.label}}" placeholder="Checkbox meaning (e.g. Saved Nima)" />
+          <button type="button" data-action="removeSummaryCheckbox" data-index="{{idx}}" class="icon-danger"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      {{/each}}
+    </fieldset>
+
+    <!-- 3. SUBTIER / LEVEL PAYOUT TABLE -->
+    <fieldset class="chronicle-fieldset">
+      <legend>Payout Table by Character Level ({{currencyShort}})</legend>
+      <div class="payout-grid">
+        {{#each payoutLevels as |entry|}}
+          <div class="payout-cell">
+            <label>Lvl {{entry.level}}</label>
+            <input type="number" step="0.01" name="fixed.payoutTable.{{entry.level}}" value="{{lookup ../fixed.payoutTable entry.level}}" placeholder="{{entry.placeholder}}" />
+          </div>
+        {{/each}}
+      </div>
+    </fieldset>
+
+    <!-- 4. REPUTATION -->
+    <fieldset class="chronicle-fieldset">
+      <legend>Reputation Rewards</legend>
+      <div class="form-row">
+        <label>Main Faction Reputation Gained</label>
+        <input type="number" name="fixed.reputation.mainFactionGain" value="{{fixed.reputation.mainFactionGain}}" placeholder="{{mainFactionRepPlaceholder}}" />
+      </div>
+      <div class="sub-list-header">
+        <span>Additional Factions</span>
+        <button type="button" data-action="addFaction" class="mini-btn"><i class="fa-solid fa-plus"></i> Add Faction</button>
+      </div>
+      {{#each fixed.reputation.additionalFactions as |fac idx|}}
+        <div class="inline-row">
+          <select name="fixed.reputation.additionalFactions.{{idx}}.name">
+            {{selectOptions ../societyFactions selected=fac.name}}
+          </select>
+          <input type="number" name="fixed.reputation.additionalFactions.{{idx}}.amount" value="{{fac.amount}}" style="width: 75px; flex-shrink: 0;" />
+          <button type="button" data-action="removeFaction" data-index="{{idx}}" class="icon-danger"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      {{/each}}
+    </fieldset>
+
+    <!-- 5. BOONS, ITEMS & KEEPSAKES -->
+    <fieldset class="chronicle-fieldset">
+      <legend>Boons, Unlocked Items & Keepsakes</legend>
+
+      <h4>Associated Boons</h4>
+      <div class="chronicle-drop-zone" data-drop-target="boons">
+        <i class="fa-solid fa-download"></i> Drag & Drop Compendium Boons Here
+      </div>
+      {{#each resolvedBoons as |boon idx|}}
+        <div class="dropped-entry">
+          <img src="{{boon.img}}" width="24" height="24" />
+          <a data-action="openItemSheet" data-uuid="{{boon.uuid}}">{{boon.name}}</a>
+          <button type="button" data-action="removeBoon" data-index="{{idx}}" class="icon-danger"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      {{/each}}
+      <div class="form-row" style="margin-top: 8px;">
+        <label>Non-Compendium Boon Text</label>
+        <textarea name="fixed.boons.customText" rows="6" style="width: 100%;">{{fixed.boons.customText}}</textarea>
+      </div>
+
+      <h4 style="margin-top: 12px;">Chronicle Items</h4>
+      <div class="chronicle-drop-zone" data-drop-target="items">
+        <i class="fa-solid fa-sword"></i> Drag & Drop Unlocked Items Here
+      </div>
+      {{#each resolvedItems as |item|}}
+        <div class="dropped-entry">
+          <input type="hidden" name="fixed.items.{{item.index}}.uuid" value="{{item.uuid}}" />
+          <img src="{{item.img}}" width="24" height="24" />
+          <a data-action="openItemSheet" data-uuid="{{item.uuid}}">{{item.name}}</a>
+          <input type="text" name="fixed.items.{{item.index}}.note" value="{{item.note}}" placeholder="Note (e.g. Scroll of Heal 2nd rank)" />
+          <button type="button" data-action="removeItem" data-index="{{item.index}}" class="icon-danger"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      {{/each}}
+
+      <h4 style="margin-top: 12px;">Keepsakes (Limited Quantity)</h4>
+      <div class="chronicle-drop-zone" data-drop-target="keepsakes">
+        <i class="fa-solid fa-gem"></i> Drag & Drop Keepsakes Here
+      </div>
+      {{#each resolvedKeepsakes as |ks|}}
+        <div class="dropped-entry">
+          <input type="hidden" name="fixed.keepsakes.{{ks.index}}.uuid" value="{{ks.uuid}}" />
+          <img src="{{ks.img}}" width="24" height="24" />
+          <a data-action="openItemSheet" data-uuid="{{ks.uuid}}">{{ks.name}}</a>
+          <input type="text" name="fixed.keepsakes.{{ks.index}}.note" value="{{ks.note}}" placeholder="Note / Discount" />
+          <label>Max:</label>
+          <input type="number" name="fixed.keepsakes.{{ks.index}}.maxPurchases" value="{{ks.maxPurchases}}" style="width: 55px;" />
+          <button type="button" data-action="removeKeepsake" data-index="{{ks.index}}" class="icon-danger"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      {{/each}}
+    </fieldset>
+  </div>
+</div>

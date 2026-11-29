@@ -1,0 +1,606 @@
+<div class="chronicle-scroll-container {{#if isSF2e}}theme-sf2e{{else}}theme-pf2e{{/if}}">
+
+  <!-- TOP MODE & TAB BAR -->
+  <div class="chronicle-toolbar">
+    <div class="mode-badge">
+      {{#if editMode}}
+        <i class="fa-solid fa-pen-to-square"></i> Editing Chronicle
+      {{else}}
+        <i class="fa-solid fa-eye"></i> Official Sheet View
+      {{/if}}
+      {{#if chronicle.fixed.isInfinite}}
+        <span class="infinite-badge" title="Pathfinder / Starfinder Infinite Content">∞ Infinite</span>
+      {{/if}}
+    </div>
+
+    <div class="toolbar-actions">
+      {{#if chronicle.fixed.storeUrl}}
+        <a href="{{chronicle.fixed.storeUrl}}" target="_blank" class="store-link-btn" title="Open on Paizo / Infinite Store">
+          <i class="fa-solid fa-up-right-from-square"></i> Store Page
+        </a>
+      {{/if}}
+      {{#if canEdit}}
+        <button type="button" data-action="toggleMode" class="mode-toggle-btn">
+          {{#if editMode}}
+            <i class="fa-solid fa-file-invoice"></i> Switch to Sheet View
+          {{else}}
+            <i class="fa-solid fa-pen"></i> Edit Chronicle
+          {{/if}}
+        </button>
+      {{/if}}
+    </div>
+  </div>
+
+  {{#if editMode}}
+    <!-- ===================================================================== -->
+    <!-- EDIT MODE (Separated into Session Reporting & Fixed Adventure Data)   -->
+    <!-- ===================================================================== -->
+    <nav class="chronicle-edit-tabs">
+      <button type="button" data-action="switchTab" data-tab="reporting" class="tab-btn {{#if (eq activeTab 'reporting')}}active{{/if}}">
+        <i class="fa-solid fa-user-check"></i> Session Reporting (Character & GM)
+      </button>
+      <button type="button" data-action="switchTab" data-tab="fixed" class="tab-btn {{#if (eq activeTab 'fixed')}}active{{/if}}">
+        <i class="fa-solid fa-book-open"></i> Adventure Template (Fixed Fields)
+      </button>
+    </nav>
+
+    {{#if (eq activeTab "reporting")}}
+      <!-- TAB 1: SESSION REPORTING -->
+      <div class="edit-section-grid">
+        <fieldset class="chronicle-fieldset">
+          <legend>Character & Chronicle Identity</legend>
+          <div class="form-row">
+            <label>Slow Track (Halves XP, Rep & {{currencyShort}})</label>
+            <input type="checkbox" name="reporting.slowTrack" {{checked chronicle.reporting.slowTrack}} />
+          </div>
+
+          <div class="form-row">
+            <label>Character Chronicle #</label>
+            <div class="override-group">
+              <input type="number" name="reporting.chronicleNumber" value="{{chronicle.reporting.chronicleNumber}}" />
+              {{> overrideBtn field="chronicleNumber" overridden=chronicle.reporting.overrides.chronicleNumber}}
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label>Character Name</label>
+            <div class="override-group">
+              <input type="text" name="reporting.characterName" value="{{chronicle.reporting.characterName}}" />
+              {{> overrideBtn field="characterName" overridden=chronicle.reporting.overrides.characterName}}
+            </div>
+          </div>
+
+          <div class="form-row two-col">
+            <div>
+              <label>Organized Play #</label>
+              <div class="override-group">
+                <input type="text" name="reporting.orgPlayNumber" value="{{chronicle.reporting.orgPlayNumber}}" />
+                {{> overrideBtn field="orgPlayNumber" overridden=chronicle.reporting.overrides.orgPlayNumber}}
+              </div>
+            </div>
+            <div>
+              <label>Character #</label>
+              <div class="override-group">
+                <input type="text" name="reporting.characterNumber" value="{{chronicle.reporting.characterNumber}}" />
+                {{> overrideBtn field="characterNumber" overridden=chronicle.reporting.overrides.characterNumber}}
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label>Character Level (Determines Subtier Payout)</label>
+            <div class="override-group">
+              <input type="number" name="reporting.characterLevel" value="{{chronicle.reporting.characterLevel}}" min="1" max="20" />
+              {{> overrideBtn field="characterLevel" overridden=chronicle.reporting.overrides.characterLevel}}
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="chronicle-fieldset">
+          <legend>Experience & {{currencyLabel}} Math</legend>
+          <div class="math-grid">
+            <div class="form-row">
+              <label>Starting XP</label>
+              <input type="number" step="0.5" name="reporting.startingXp" value="{{chronicle.reporting.startingXp}}" />
+            </div>
+            <div class="form-row">
+              <label>XP Gained</label>
+              <div class="override-group">
+                <input type="number" step="0.5" name="reporting.xpGained" value="{{chronicle.reporting.xpGained}}" />
+                {{> overrideBtn field="xpGained" overridden=chronicle.reporting.overrides.xpGained}}
+              </div>
+            </div>
+            <div class="form-row">
+              <label>Final XP Total</label>
+              <input type="number" step="0.5" value="{{chronicle.reporting.finalXp}}" readonly disabled />
+            </div>
+          </div>
+
+          <hr />
+
+          <div class="math-grid">
+            <div class="form-row">
+              <label>Starting {{currencyShort}}</label>
+              <input type="number" step="0.01" name="reporting.startingCurrency" value="{{chronicle.reporting.startingCurrency}}" />
+            </div>
+            <div class="form-row">
+              <label>{{currencyShort}} Gained</label>
+              <div class="override-group">
+                <input type="number" step="0.01" name="reporting.currencyGained" value="{{chronicle.reporting.currencyGained}}" />
+                {{> overrideBtn field="currencyGained" overridden=chronicle.reporting.overrides.currencyGained}}
+              </div>
+            </div>
+            <div class="form-row">
+              <label>{{currencyShort}} Spent</label>
+              <input type="number" step="0.01" name="reporting.currencySpent" value="{{chronicle.reporting.currencySpent}}" />
+            </div>
+            <div class="form-row">
+              <label>Final {{currencyShort}} Total</label>
+              <input type="number" step="0.01" value="{{chronicle.reporting.finalCurrency}}" readonly disabled />
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="chronicle-fieldset">
+          <legend>Reputation, Infamy & Notes</legend>
+          <div class="sub-list-header" style="margin-top: 0; padding-top: 0; border-top: none;">
+            <span>Reputation Gained by Faction {{> overrideBtn field="reputationGained" overridden=chronicle.reporting.overrides.reputationGained}}</span>
+            <button type="button" data-action="addReportedFaction" class="mini-btn"><i class="fa-solid fa-plus"></i> Add Faction</button>
+          </div>
+          {{#each chronicle.reporting.reputationGained as |amount facId|}}
+            <div class="inline-row">
+              <span style="flex: 1; font-weight: 600;">{{lookup ../societyFactions facId}}</span>
+              <input type="number" name="reporting.reputationGained.{{facId}}" value="{{amount}}" style="width: 80px; flex-shrink: 0;" />
+              <button type="button" data-action="removeReportedFaction" data-faction="{{facId}}" class="icon-danger"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          {{/each}}
+
+          <div class="form-row" style="margin-top: 8px;">
+            <label>Infamy Gained</label>
+            <input type="number" name="reporting.infamyGained" value="{{chronicle.reporting.infamyGained}}" />
+          </div>
+
+          <div class="form-row">
+            <label>Player / GM Session Notes</label>
+            <textarea name="reporting.notes" rows="7" style="width: 100%;">{{chronicle.reporting.notes}}</textarea>
+          </div>
+        </fieldset>
+
+        {{#if chronicle.fixed.summaryCheckboxes.length}}
+          <fieldset class="chronicle-fieldset">
+            <legend>Scenario Summary Checkboxes</legend>
+            {{#each chronicle.fixed.summaryCheckboxes as |cb idx|}}
+              <div class="inline-row">
+                <input type="checkbox" name="fixed.summaryCheckboxes.{{idx}}.checked" {{checked cb.checked}} />
+                <span style="flex: 1; font-weight: 600;">{{cb.label}}</span>
+              </div>
+            {{/each}}
+          </fieldset>
+        {{/if}}
+
+        <fieldset class="chronicle-fieldset">
+          <legend>Event & GM Sign-Off</legend>
+          <div class="form-row two-col">
+            <div>
+              <label>Event Name</label>
+              <input type="text" name="reporting.eventName" value="{{chronicle.reporting.eventName}}" />
+            </div>
+            <div>
+              <label>Event Code</label>
+              <input type="text" name="reporting.eventCode" value="{{chronicle.reporting.eventCode}}" />
+            </div>
+          </div>
+          <div class="form-row two-col">
+            <div>
+              <label>Date</label>
+              <input type="date" name="reporting.date" value="{{chronicle.reporting.date}}" />
+            </div>
+            <div>
+              <label>GM Organized Play #</label>
+              <input type="text" name="reporting.gmOrgPlayNumber" value="{{chronicle.reporting.gmOrgPlayNumber}}" />
+            </div>
+          </div>
+        </fieldset>
+      </div>
+    {{/if}}
+
+    {{#if (eq activeTab "fixed")}}
+      <!-- TAB 2: FIXED ADVENTURE FIELDS -->
+      <div class="edit-section-grid">
+        <fieldset class="chronicle-fieldset">
+          <legend>Adventure Metadata</legend>
+          <div class="form-row two-col">
+            <div>
+              <label>Adventure Type</label>
+              <select name="fixed.type">
+                {{selectOptions adventureTypes selected=chronicle.fixed.type}}
+              </select>
+            </div>
+            <div>
+              <label>Adventure ID</label>
+              <input type="text" name="fixed.adventureId" value="{{chronicle.fixed.adventureId}}" placeholder="{{adventureIdPlaceholder}}" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label>Adventure Name</label>
+            <input type="text" name="fixed.adventureName" value="{{chronicle.fixed.adventureName}}" />
+          </div>
+
+          <div class="form-row three-col">
+            <div>
+              <label>Level Range (Min – Max)</label>
+              <div class="level-range-inputs">
+                <input type="number" name="fixed.levelMin" value="{{chronicle.fixed.levelMin}}" min="1" max="20" placeholder="Min" />
+                <span>to</span>
+                <input type="number" name="fixed.levelMax" value="{{chronicle.fixed.levelMax}}" min="1" max="20" placeholder="Max" />
+              </div>
+            </div>
+            <div>
+              <label>Chronicle Code</label>
+              <input type="text" name="fixed.chronicleCode" value="{{chronicle.fixed.chronicleCode}}" placeholder="7997" />
+            </div>
+            <div class="checkbox-align">
+              <label>Infinite Content?</label>
+              <input type="checkbox" name="fixed.isInfinite" {{checked chronicle.fixed.isInfinite}} />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label>Paizo / Infinite Store URL</label>
+            <input type="url" name="fixed.storeUrl" value="{{chronicle.fixed.storeUrl}}" placeholder="https://paizo.com/..." />
+          </div>
+        </fieldset>
+
+        <fieldset class="chronicle-fieldset">
+          <legend>Adventure Summary & Inline Checkboxes</legend>
+          <p class="hint">Use <code>&#123;&#123;check:id&#125;&#125;</code> inside the text to place inline checkboxes.</p>
+          <div class="form-row">
+            <textarea name="fixed.summaryText" rows="7" style="width: 100%;">{{chronicle.fixed.summaryText}}</textarea>
+          </div>
+
+          <div class="sub-list-header">
+            <span>Defined Checkboxes</span>
+            <button type="button" data-action="addSummaryCheckbox" class="mini-btn"><i class="fa-solid fa-plus"></i> Add Checkbox</button>
+          </div>
+          {{#each chronicle.fixed.summaryCheckboxes as |cb idx|}}
+            <div class="inline-row">
+              <input type="hidden" name="fixed.summaryCheckboxes.{{idx}}.id" value="{{cb.id}}" />
+              <code>&#123;&#123;check:{{cb.id}}&#125;&#125;</code>
+              <input type="text" name="fixed.summaryCheckboxes.{{idx}}.label" value="{{cb.label}}" placeholder="Description" />
+              <button type="button" data-action="removeSummaryCheckbox" data-index="{{idx}}" class="icon-danger"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          {{/each}}
+        </fieldset>
+
+        <fieldset class="chronicle-fieldset">
+          <legend>Subtier / Level Payout Table ({{currencyShort}})</legend>
+          <div class="payout-grid">
+            {{#each payoutLevels as |entry|}}
+              <div class="payout-cell">
+                <label>Lvl {{entry.level}}</label>
+                <input type="number" step="0.01" name="fixed.payoutTable.{{entry.level}}" value="{{lookup ../chronicle.fixed.payoutTable entry.level}}" placeholder="{{entry.placeholder}}" />
+              </div>
+            {{/each}}
+          </div>
+        </fieldset>
+
+        <fieldset class="chronicle-fieldset">
+          <legend>Reputation Rewards</legend>
+          <div class="form-row">
+            <label>Main Faction Reputation Gain</label>
+            <input type="number" name="fixed.reputation.mainFactionGain" value="{{chronicle.fixed.reputation.mainFactionGain}}" placeholder="{{mainFactionRepPlaceholder}}" />
+          </div>
+          <div class="sub-list-header">
+            <span>Additional Faction Gains</span>
+            <button type="button" data-action="addFaction" class="mini-btn"><i class="fa-solid fa-plus"></i> Add Faction</button>
+          </div>
+          {{#each chronicle.fixed.reputation.additionalFactions as |fac idx|}}
+            <div class="inline-row">
+              <select name="fixed.reputation.additionalFactions.{{idx}}.name">
+                {{selectOptions ../societyFactions selected=fac.name}}
+              </select>
+              <input type="number" name="fixed.reputation.additionalFactions.{{idx}}.amount" value="{{fac.amount}}" style="width: 75px; flex-shrink: 0;" />
+              <button type="button" data-action="removeFaction" data-index="{{idx}}" class="icon-danger"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          {{/each}}
+        </fieldset>
+
+        <fieldset class="chronicle-fieldset">
+          <legend>Associated Boons (Drag & Drop from Compendium)</legend>
+          <div class="sub-list-header">
+            <span>Compendium Boons</span>
+            <button type="button" data-action="addBoon" class="mini-btn"><i class="fa-solid fa-plus"></i> Add by UUID</button>
+          </div>
+          <div class="chronicle-drop-zone" data-drop-target="boons">
+            <i class="fa-solid fa-download"></i> Drop Boon Items Here
+          </div>
+          {{#each resolvedBoons as |boon idx|}}
+            <div class="dropped-entry">
+              <img src="{{boon.img}}" width="24" height="24" />
+              <a data-action="openItemSheet" data-uuid="{{boon.uuid}}">{{boon.name}}</a>
+              <button type="button" data-action="removeBoon" data-index="{{idx}}" class="icon-danger"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          {{/each}}
+          <div class="form-row" style="margin-top: 8px;">
+            <label>Custom Boon Text (Non-Compendium)</label>
+            <textarea name="fixed.boons.customText" rows="6" style="width: 100%;">{{chronicle.fixed.boons.customText}}</textarea>
+          </div>
+        </fieldset>
+
+        <fieldset class="chronicle-fieldset">
+          <legend>Chronicle Items & Keepsakes (Drag & Drop)</legend>
+          <div class="sub-list-header">
+            <h4 style="margin: 0;">Unlocked Items</h4>
+            <button type="button" data-action="addItem" class="mini-btn"><i class="fa-solid fa-plus"></i> Add by UUID</button>
+          </div>
+          <div class="chronicle-drop-zone" data-drop-target="items">
+            <i class="fa-solid fa-sword"></i> Drop Unlocked Items Here
+          </div>
+          {{#each resolvedItems as |item|}}
+            <div class="dropped-entry">
+              <input type="hidden" name="fixed.items.{{item.index}}.uuid" value="{{item.uuid}}" />
+              <img src="{{item.img}}" width="24" height="24" />
+              <a data-action="openItemSheet" data-uuid="{{item.uuid}}">{{item.name}}</a>
+              <input type="text" name="fixed.items.{{item.index}}.note" value="{{item.note}}" placeholder="Note (e.g. 2nd rank, 10% discount)" />
+              <button type="button" data-action="removeItem" data-index="{{item.index}}" class="icon-danger"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          {{/each}}
+
+          <div class="sub-list-header" style="margin-top: 12px;">
+            <h4 style="margin: 0;">Keepsakes (Limited Quantity)</h4>
+            <button type="button" data-action="addKeepsake" class="mini-btn"><i class="fa-solid fa-plus"></i> Add by UUID</button>
+          </div>
+          <div class="chronicle-drop-zone" data-drop-target="keepsakes">
+            <i class="fa-solid fa-gem"></i> Drop Keepsake Items Here
+          </div>
+          {{#each resolvedKeepsakes as |ks|}}
+            <div class="dropped-entry">
+              <input type="hidden" name="fixed.keepsakes.{{ks.index}}.uuid" value="{{ks.uuid}}" />
+              <img src="{{ks.img}}" width="24" height="24" />
+              <a data-action="openItemSheet" data-uuid="{{ks.uuid}}">{{ks.name}}</a>
+              <input type="text" name="fixed.keepsakes.{{ks.index}}.note" value="{{ks.note}}" placeholder="Note" />
+              <label title="Max Purchases">Max:</label>
+              <input type="number" name="fixed.keepsakes.{{ks.index}}.maxPurchases" value="{{ks.maxPurchases}}" style="width: 55px;" />
+              <button type="button" data-action="removeKeepsake" data-index="{{ks.index}}" class="icon-danger"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          {{/each}}
+        </fieldset>
+      </div>
+    {{/if}}
+  {{else}}
+    <!-- ===================================================================== -->
+    <!-- VIEW MODE (Authentic Paizo PFS2e / SFS2e Chronicle Sheet Layout)      -->
+    <!-- ===================================================================== -->
+    <div class="paizo-chronicle-paper">
+      <!-- HEADER -->
+      <header class="paper-header">
+        <div class="society-logo-box">
+          {{#if isSF2e}}
+            <span class="logo-title">STARFINDER</span>
+            <span class="logo-sub">{{#if chronicle.fixed.isInfinite}}SOCIETY INFINITE{{else}}SOCIETY{{/if}}</span>
+          {{else}}
+            <span class="logo-title">PATHFINDER</span>
+            <span class="logo-sub">{{#if chronicle.fixed.isInfinite}}SOCIETY INFINITE{{else}}SOCIETY{{/if}}</span>
+          {{/if}}
+        </div>
+
+        <div class="adventure-title-box">
+          <div class="adv-id">{{chronicle.fixed.adventureId}}</div>
+          <h1 class="adv-name">{{chronicle.fixed.adventureName}}</h1>
+          {{#if chronicle.fixed.levelRange}}
+            <span class="adv-tier">Levels {{chronicle.fixed.levelRange}}</span>
+          {{/if}}
+        </div>
+
+        <div class="chronicle-num-box">
+          <label>Character Chronicle #</label>
+          <div class="num-display">{{chronicle.reporting.chronicleNumber}}</div>
+        </div>
+      </header>
+
+      <!-- CHARACTER IDENTITY BAR -->
+      <section class="identity-bar">
+        <div class="id-field char-name">
+          <div class="val">{{chronicle.reporting.characterName}}</div>
+          <label>Character Name</label>
+        </div>
+        <div class="id-field org-num">
+          <div class="val">{{chronicle.reporting.orgPlayNumber}}</div>
+          <label>Organized Play #</label>
+        </div>
+        <div class="id-field char-num">
+          <div class="val">{{chronicle.reporting.characterNumber}}</div>
+          <label>Character #</label>
+        </div>
+      </section>
+
+      <!-- MAIN TWO-COLUMN BODY -->
+      <div class="paper-body-grid">
+        <!-- LEFT COLUMN: Narrative, Boons, Items, Notes -->
+        <div class="paper-left-col">
+          <!-- Adventure Summary -->
+          <div class="paper-block">
+            <div class="block-bar">Adventure Summary</div>
+            <div class="block-content summary-body">
+              {{{formattedSummary}}}
+            </div>
+          </div>
+
+          <!-- Boons -->
+          <div class="paper-block">
+            <div class="block-bar">Boons</div>
+            <div class="block-content boons-body">
+              {{#if resolvedBoons.length}}
+                <ul class="paper-link-list">
+                  {{#each resolvedBoons as |boon|}}
+                    <li>
+                      <a data-action="openItemSheet" data-uuid="{{boon.uuid}}">
+                        <img src="{{boon.img}}" width="18" height="18" /> <strong>{{boon.name}}</strong>
+                      </a>
+                    </li>
+                  {{/each}}
+                </ul>
+              {{/if}}
+              {{#if chronicle.fixed.boons.customText}}
+                <p class="custom-boon-text">{{chronicle.fixed.boons.customText}}</p>
+              {{/if}}
+            </div>
+          </div>
+
+          <!-- Items & Keepsakes -->
+          <div class="paper-block items-notes-split">
+            <div class="split-half">
+              <div class="block-bar">Items & Keepsakes</div>
+              <div class="block-content">
+                <ul class="paper-item-list">
+                  {{#each resolvedItems as |item|}}
+                    <li>
+                      <a data-action="openItemSheet" data-uuid="{{item.uuid}}"><em>{{item.name}}</em></a>
+                      {{#if item.level}}(level {{item.level}}{{#if item.price}}, {{item.price}}{{/if}}){{/if}}
+                      {{#if item.note}}<span class="item-note">— {{item.note}}</span>{{/if}}
+                    </li>
+                  {{/each}}
+                  {{#each resolvedKeepsakes as |ks|}}
+                    <li class="keepsake-entry">
+                      <a data-action="openItemSheet" data-uuid="{{ks.uuid}}"><em>{{ks.name}}</em></a>
+                      <span class="keepsake-badge">[Keepsake: Max {{ks.maxPurchases}}]</span>
+                      {{#if ks.note}}<span class="item-note">— {{ks.note}}</span>{{/if}}
+                    </li>
+                  {{/each}}
+                </ul>
+              </div>
+            </div>
+
+            <div class="split-half border-left">
+              <div class="block-bar">Notes</div>
+              <div class="block-content lined-notes">
+                {{chronicle.reporting.notes}}
+              </div>
+            </div>
+          </div>
+
+          <!-- Reputation / Infamy -->
+          <div class="paper-block">
+            <div class="block-bar">Reputation / Infamy</div>
+            <div class="block-content rep-body">
+              {{#each chronicle.reporting.reputationGained as |amount facId|}}
+                <span>{{#unless @first}}, {{/unless}}<strong>{{#if (lookup ../societyFactions facId)}}{{lookup ../societyFactions facId}}{{else}}{{facId}}{{/if}}:</strong> +{{amount}} Reputation</span>
+              {{/each}}
+              {{#if chronicle.reporting.infamyGained}}
+                <span class="infamy-tag"> | <strong>Infamy:</strong> +{{chronicle.reporting.infamyGained}}</span>
+              {{/if}}
+              {{#if chronicle.reporting.slowTrack}}
+                <span class="slow-track-tag">[SLOW TRACK]</span>
+              {{/if}}
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT COLUMN: Level Payouts, XP Sidebar, Credits/Gold Sidebar -->
+        <aside class="paper-right-col">
+          <!-- Subtier / Level Payout Box -->
+          <div class="sidebar-group">
+            <div class="vertical-spine">{{currencyShort}}</div>
+            <div class="sidebar-boxes">
+              <div class="level-box-header">LEVEL</div>
+              {{#each levelPayouts as |tier|}}
+                <div class="level-payout-row">
+                  <span class="lvl-cell">{{tier.level}}</span>
+                  <span class="pay-cell">{{tier.payout}}</span>
+                </div>
+              {{/each}}
+            </div>
+          </div>
+
+          <!-- Experience Math Box -->
+          <div class="sidebar-group">
+            <div class="vertical-spine">EXPERIENCE</div>
+            <div class="sidebar-boxes">
+              <div class="calc-box">
+                <div class="calc-val">{{chronicle.reporting.startingXp}}</div>
+                <div class="calc-label">Starting XP</div>
+              </div>
+              <div class="calc-box shaded">
+                <div class="calc-op">+</div>
+                <div class="calc-val">{{chronicle.reporting.xpGained}} xp</div>
+                <div class="calc-label">XP Gained</div>
+              </div>
+              <div class="calc-box total">
+                <div class="calc-op">=</div>
+                <div class="calc-val">{{chronicle.reporting.finalXp}}</div>
+                <div class="calc-label">Final XP Total</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Currency Math Box -->
+          <div class="sidebar-group">
+            <div class="vertical-spine">{{currencyShort}}</div>
+            <div class="sidebar-boxes">
+              <div class="calc-box">
+                <div class="calc-val">{{chronicle.reporting.startingCurrency}}</div>
+                <div class="calc-label">Starting {{currencyShort}}</div>
+              </div>
+              <div class="calc-box shaded">
+                <div class="calc-op">+</div>
+                <div class="calc-val">{{chronicle.reporting.currencyGained}}</div>
+                <div class="calc-label">{{currencyShort}} Gained</div>
+              </div>
+              <div class="calc-box">
+                <div class="calc-op">−</div>
+                <div class="calc-val">{{chronicle.reporting.currencySpent}}</div>
+                <div class="calc-label">{{currencyShort}} Spent</div>
+              </div>
+              <div class="calc-box total">
+                <div class="calc-op">=</div>
+                <div class="calc-val">{{chronicle.reporting.finalCurrency}}</div>
+                <div class="calc-label">Total</div>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- GM ONLY FOOTER -->
+      <footer class="gm-footer-banner">
+        <div class="gm-watermark">FOR GM ONLY</div>
+        <div class="gm-fields-grid">
+          <div class="gm-field">
+            <div class="val">{{chronicle.reporting.eventName}}</div>
+            <label>EVENT</label>
+          </div>
+          <div class="gm-field">
+            <div class="val">{{chronicle.reporting.eventCode}}</div>
+            <label>EVENT CODE</label>
+          </div>
+          <div class="gm-field">
+            <div class="val">{{chronicle.reporting.date}}</div>
+            <label>DATE</label>
+          </div>
+          <div class="gm-field">
+            <div class="val">{{chronicle.reporting.gmOrgPlayNumber}}</div>
+            <label>GM ORGANIZED PLAY #</label>
+          </div>
+        </div>
+      </footer>
+
+      {{#if chronicle.fixed.chronicleCode}}
+        <div class="chronicle-code-footer">Chronicle Code: <strong>{{chronicle.fixed.chronicleCode}}</strong></div>
+      {{/if}}
+    </div>
+  {{/if}}
+</div>
+
+{{!-- Inline Partial for Auto-Calculation Override Button --}}
+{{#*inline "overrideBtn"}}
+  {{#if overridden}}
+    <button type="button" data-action="resetOverride" data-field="{{field}}" class="override-btn overridden" title="Manually Overridden. Click to reset to auto-calculated value.">
+      <i class="fa-solid fa-unlink"></i>
+    </button>
+  {{else}}
+    <span class="override-btn auto" title="Auto-calculated from Actor/Adventure">
+      <i class="fa-solid fa-link"></i>
+    </span>
+  {{/if}}
+{{/inline}}
