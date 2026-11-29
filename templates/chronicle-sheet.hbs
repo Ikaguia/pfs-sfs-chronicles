@@ -131,6 +131,10 @@
               </div>
             </div>
             <div class="form-row">
+              <label>Earned Income ({{currencyShort}})</label>
+              <input type="number" step="0.01" value="{{chronicle.reporting.earnedIncome}}" readonly disabled />
+            </div>
+            <div class="form-row">
               <label>{{currencyShort}} Spent</label>
               <input type="number" step="0.01" name="reporting.currencySpent" value="{{chronicle.reporting.currencySpent}}" />
             </div>
@@ -139,6 +143,62 @@
               <input type="number" step="0.01" value="{{chronicle.reporting.finalCurrency}}" readonly disabled />
             </div>
           </div>
+        </fieldset>
+
+        <fieldset class="chronicle-fieldset">
+          <legend>Downtime Activities</legend>
+          <div class="sub-list-header" style="margin-top: 0; padding-top: 0; border-top: none;">
+            <span>Downtime Allocation ({{downtimeSpent}} / {{effectiveDowntime}} Days Used)</span>
+            <div style="display: inline-flex; gap: 6px; margin-left: auto;">
+              <button type="button" data-action="addDowntimeActivity" class="mini-btn">
+                <i class="fa-solid fa-plus"></i> Register Downtime
+              </button>
+              <button type="button" data-action="rollEarnIncome" class="mini-btn">
+                <i class="fa-solid fa-coins"></i> Earn Income
+              </button>
+            </div>
+          </div>
+
+          <div class="inline-row" style="opacity: 0.9;">
+            <span style="flex: 1; font-weight: 700;"><i class="fa-solid fa-hourglass-half"></i> Downtime Saved (Remaining)</span>
+            <span style="font-weight: 700;">{{downtimeRemaining}} Days</span>
+          </div>
+
+          {{#each chronicle.reporting.downtimeActivities as |act idx|}}
+            {{#if (eq act.type "earnIncome")}}
+              <div class="dropped-entry" style="flex-wrap: wrap; gap: 6px;">
+                <input type="hidden" name="reporting.downtimeActivities.{{idx}}.id" value="{{act.id}}" />
+                <input type="hidden" name="reporting.downtimeActivities.{{idx}}.type" value="earnIncome" />
+                <strong style="min-width: 90px;"><i class="fa-solid fa-coins"></i> Earn Income</strong>
+                <select name="reporting.downtimeActivities.{{idx}}.skill" style="width: 115px;">
+                  {{selectOptions ../pf2eSkills selected=act.skill}}
+                </select>
+                <select name="reporting.downtimeActivities.{{idx}}.proficiency" style="width: 100px;">
+                  {{selectOptions ../proficiencyRanks selected=act.proficiency}}
+                </select>
+                <label style="margin: 0;">Lvl:</label>
+                <input type="number" name="reporting.downtimeActivities.{{idx}}.taskLevel" value="{{act.taskLevel}}" min="0" max="20" style="width: 52px;" />
+                <select name="reporting.downtimeActivities.{{idx}}.degree" style="width: 120px;">
+                  {{selectOptions ../degreeOptions selected=act.degree}}
+                </select>
+                <label style="margin: 0;">{{../currencyShort}}:</label>
+                <input type="number" step="0.01" name="reporting.downtimeActivities.{{idx}}.earnedCurrency" value="{{act.earnedCurrency}}" style="width: 72px;" />
+                <label style="margin: 0;">Days:</label>
+                <input type="number" name="reporting.downtimeActivities.{{idx}}.days" value="{{act.days}}" min="0" style="width: 55px;" />
+                <button type="button" data-action="removeDowntimeActivity" data-index="{{idx}}" class="icon-danger"><i class="fa-solid fa-trash"></i></button>
+              </div>
+            {{else}}
+              <div class="inline-row">
+                <input type="hidden" name="reporting.downtimeActivities.{{idx}}.id" value="{{act.id}}" />
+                <input type="hidden" name="reporting.downtimeActivities.{{idx}}.type" value="activity" />
+                <input type="text" name="reporting.downtimeActivities.{{idx}}.name" value="{{act.name}}" placeholder="Activity Name" style="flex: 1;" />
+                <input type="text" name="reporting.downtimeActivities.{{idx}}.notes" value="{{act.notes}}" placeholder="Notes" style="flex: 1.5;" />
+                <label style="margin: 0;">Days:</label>
+                <input type="number" name="reporting.downtimeActivities.{{idx}}.days" value="{{act.days}}" min="0" style="width: 60px; flex-shrink: 0;" />
+                <button type="button" data-action="removeDowntimeActivity" data-index="{{idx}}" class="icon-danger"><i class="fa-solid fa-trash"></i></button>
+              </div>
+            {{/if}}
+          {{/each}}
         </fieldset>
 
         <fieldset class="chronicle-fieldset">
@@ -553,6 +613,13 @@
                 <div class="calc-val">{{chronicle.reporting.currencyGained}}</div>
                 <div class="calc-label">{{currencyShort}} Gained</div>
               </div>
+              {{#if chronicle.reporting.earnedIncome}}
+                <div class="calc-box shaded">
+                  <div class="calc-op">+</div>
+                  <div class="calc-val">{{chronicle.reporting.earnedIncome}}</div>
+                  <div class="calc-label">Earned Income</div>
+                </div>
+              {{/if}}
               <div class="calc-box">
                 <div class="calc-op">−</div>
                 <div class="calc-val">{{chronicle.reporting.currencySpent}}</div>

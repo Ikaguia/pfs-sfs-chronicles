@@ -5,6 +5,7 @@
  */
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 import { TemplateBuilderApp } from "./TemplateBuilderApp.js";
+import { SocietyEarnIncomeDialog } from "./EarnIncomeDialog.js";
 import { config } from "./Config.js";
 import { objectMap, clamp } from "./Utils.js";
 
@@ -68,6 +69,9 @@ export class ChronicleSheetApp extends HandlebarsApplicationMixin(ApplicationV2)
       removeFaction: ChronicleSheetApp.#onRemoveFaction,
       addReportedFaction: ChronicleSheetApp.#onAddReportedFaction,
       removeReportedFaction: ChronicleSheetApp.#onRemoveReportedFaction,
+      addDowntimeActivity: ChronicleSheetApp.#onAddDowntimeActivity,
+      removeDowntimeActivity: ChronicleSheetApp.#onRemoveDowntimeActivity,
+      rollEarnIncome: ChronicleSheetApp.#onRollEarnIncome,
       addSummaryCheckbox: ChronicleSheetApp.#onAddSummaryCheckbox,
       removeSummaryCheckbox: ChronicleSheetApp.#onRemoveSummaryCheckbox,
       openItemSheet: ChronicleSheetApp.#onOpenItemSheet,
@@ -112,6 +116,9 @@ export class ChronicleSheetApp extends HandlebarsApplicationMixin(ApplicationV2)
     }
     if (chronicle.fixed.keepsakes && !Array.isArray(chronicle.fixed.keepsakes)) {
       chronicle.fixed.keepsakes = Object.values(chronicle.fixed.keepsakes);
+    }
+    if (chronicle.reporting.downtimeActivities && !Array.isArray(chronicle.reporting.downtimeActivities)) {
+      chronicle.reporting.downtimeActivities = Object.values(chronicle.reporting.downtimeActivities);
     }
 
     // Ensure levelMin / levelMax are initialized from levelRange if missing
@@ -177,6 +184,27 @@ export class ChronicleSheetApp extends HandlebarsApplicationMixin(ApplicationV2)
       ? Math.floor(baseDowntime * 0.5)
       : baseDowntime;
 
+    // Calculate spent and remaining ("Downtime Saved") days
+    const downtimeActivities = chronicle.reporting.downtimeActivities || [];
+    const downtimeSpent = downtimeActivities.reduce((sum, act) => sum + (Number(act.days) || 0), 0);
+    const downtimeRemaining = effectiveDowntime - downtimeSpent;
+
+    const pf2eSkills = Object.fromEntries(
+      Object.entries(CONFIG.PF2E?.skills || {}).map(([slug, data]) => [slug, game.i18n.localize(data.label)])
+    );
+    const proficiencyRanks = {
+      1: "Trained",
+      2: "Expert",
+      3: "Master",
+      4: "Legendary"
+    };
+    const degreeOptions = {
+      3: "Critical Success",
+      2: "Success",
+      1: "Failure",
+      0: "Critical Failure"
+    };
+
     return {
       chronicle,
       isSF2e,
@@ -192,6 +220,11 @@ export class ChronicleSheetApp extends HandlebarsApplicationMixin(ApplicationV2)
       mainFactionRepPlaceholder,
       downtimePlaceholder,
       effectiveDowntime,
+      downtimeSpent,
+      downtimeRemaining,
+      pf2eSkills,
+      proficiencyRanks,
+      degreeOptions,
       societyFactions,
       payoutLevels,
       resolvedBoons,
@@ -266,11 +299,16 @@ export class ChronicleSheetApp extends HandlebarsApplicationMixin(ApplicationV2)
       reporting.currencyGained = Math.round(accumulatedCurrency * 100) / 100;
     }
 
-    // 5. Final Currency Total
+    // 5. Final Currency Total (includes Earned Income from Downtime)
     const start = Number(reporting.startingCurrency) || 0;
     const gained = Number(reporting.currencyGained) || 0;
+    const earnedIncome = (reporting.downtimeActivities || []).reduce(
+      (sum, act) => sum + (act.type === "earnIncome" ? (Number(act.earnedCurrency) || 0) : 0),
+      0
+    );
+    reporting.earnedIncome = Math.round(earnedIncome * 100) / 100;
     const spent = Number(reporting.currencySpent) || 0;
-    reporting.finalCurrency = Math.round((start + gained - spent) * 100) / 100;
+    reporting.finalCurrency = Math.round((start + gained + reporting.earnedIncome - spent) * 100) / 100;
 
     // 6. Reputation Gained
     if (!ov.reputationGained) {
@@ -513,6 +551,21 @@ export class ChronicleSheetApp extends HandlebarsApplicationMixin(ApplicationV2)
         }
         if (expanded.reporting.currencySpent !== undefined) {
           chronicle.reporting.currencySpent = expanded.reporting.currencySpent;
+        }
+        if (expanded.reporting.downtimeActivities) {
+          const currentActivities = Array.isArray(chronicle.reporting.downtimeActivities)
+            ? chronicle.reporting.downtimeActivities
+            : Object.values(chronicle.reporting.downtimeActivities || {});
+          for (const [idxStr, actPatch] of Object.entries(expanded.reporting.downtimeActivities)) {
+            const idx = Number(idxStr);
+            if (currentActivities[idx]) {
+              foundry.utils.mergeObject(currentActivities[idx], actPatch);
+            } else {
+              currentActivities[idx] = actPatch;
+            }
+          }
+          chronicle.reporting.downtimeActivities = currentActivities;
+          delete expanded.reporting.downtimeActivities;
         }
 
         // Recalculate auto-derived baselines with the updated Slow Track / starting state
@@ -775,6 +828,91 @@ export class ChronicleSheetApp extends HandlebarsApplicationMixin(ApplicationV2)
       c.reporting.overrides.reputationGained = true;
       if (c.reporting.reputationGained && factionKey in c.reporting.reputationGained) delete c.reporting.reputationGained[factionKey];
     });
+  }
+
+  static async #onAddDowntimeActivity(event, target) {
+    await this._updateChronicle((c) => {
+      c.reporting.downtimeActivities ??= [];
+      if (!Array.isArray(c.reporting.downtimeActivities)) {
+        c.reporting.downtimeActivities = Object.values(c.reporting.downtimeActivities);
+      }
+      c.reporting.downtimeActivities.push({
+        id: foundry.utils.randomID(6),
+        type: "activity",
+        name: "Downtime Activity",
+        notes: "",
+        days: 1
+      });
+    });
+  }
+
+  static async #onRemoveDowntimeActivity(event, target) {
+    const index = Number(target.dataset.index);
+    await this._updateChronicle((c) => {
+      c.reporting.downtimeActivities ??= [];
+      if (!Array.isArray(c.reporting.downtimeActivities)) {
+        c.reporting.downtimeActivities = Object.values(c.reporting.downtimeActivities);
+      }
+      c.reporting.downtimeActivities.splice(index, 1);
+    });
+  }
+
+  /**
+   * Launches the PF2e / SF2e Earn Income macro / action with prefilled Task Level
+   * (Character Level - 2, or Character Level if "Storied Talent" boon is present)
+   * and Days (min of remaining downtime and 8), then records the result on completion.
+   */
+  static async #onRollEarnIncome(event, target) {
+    const isSF2e = game.system.id === "sf2e";
+    const sysConfig = isSF2e ? config.sf2e : config.pf2e;
+    const chronicles = this.actor.getFlag("pfs-sfs-chronicles", "chronicles") || [];
+    const chronicle = chronicles.find((c) => c.id === this.chronicleId);
+    if (!chronicle) return;
+
+    const typeConfig = sysConfig.adventureTypes[chronicle.fixed.type] ?? sysConfig.adventureTypes.scenario;
+    const rawDowntime = chronicle.fixed.downtimeDays;
+    const baseDowntime = (rawDowntime !== null && rawDowntime !== undefined && rawDowntime !== "")
+      ? Number(rawDowntime)
+      : (typeConfig.downtime ?? 8);
+    const effectiveDowntime = chronicle.reporting.slowTrack
+      ? Math.floor(baseDowntime * 0.5)
+      : baseDowntime;
+
+    const activities = Array.isArray(chronicle.reporting.downtimeActivities)
+      ? chronicle.reporting.downtimeActivities
+      : Object.values(chronicle.reporting.downtimeActivities || {});
+    const spent = activities.reduce((sum, act) => sum + (Number(act.days) || 0), 0);
+    const remainingDays = Math.max(0, effectiveDowntime - spent);
+    const defaultDays = remainingDays > 0 ? Math.min(remainingDays, 8) : 8;
+
+    const charLevel = Number(chronicle.reporting.characterLevel) || Number(this.actor.system?.details?.level?.value) || 1;
+    const hasStoriedTalent = this.actor.items?.some((i) => i.name?.toLowerCase().includes("storied talent"));
+    const defaultTaskLevel = hasStoriedTalent ? charLevel : Math.max(0, charLevel - 2);
+
+    new SocietyEarnIncomeDialog({
+      actor: this.actor,
+      level: defaultTaskLevel,
+      days: defaultDays,
+      onComplete: async (result) => {
+        await this._updateChronicle((c) => {
+          c.reporting.downtimeActivities ??= [];
+          if (!Array.isArray(c.reporting.downtimeActivities)) {
+            c.reporting.downtimeActivities = Object.values(c.reporting.downtimeActivities);
+          }
+          c.reporting.downtimeActivities.push({
+            id: foundry.utils.randomID(6),
+            type: "earnIncome",
+            name: "Earn Income",
+            skill: result.skill,
+            proficiency: result.proficiency,
+            taskLevel: result.level,
+            degree: result.degree,
+            earnedCurrency: result.earnedCurrency,
+            days: result.days
+          });
+        });
+      }
+    }).render({ force: true });
   }
 
   static async #onAddSummaryCheckbox(event, target) {

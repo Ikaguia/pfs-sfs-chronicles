@@ -167,9 +167,11 @@ export function createChronicleForActor(actor, fixedTemplate = {}) {
 
       startingCurrency,
       currencyGained,
+      earnedIncome: 0,
       currencySpent: 0,
       finalCurrency: startingCurrency + currencyGained,
 
+      downtimeActivities: [],
       reputationGained,
       infamyGained: 0,
 
@@ -265,21 +267,21 @@ function activateSocietyTabListeners(societyTab, actor) {
   if (!list.length) return;
 
   // 3. View Chronicle (Official Paizo Sheet View)
-  list.find('[data-action="view-item"]').on("click", (ev) => {
+  list.find('[data-action="view-chronicle"]').on("click", (ev) => {
     ev.preventDefault();
     const chronicleId = ev.currentTarget.closest("[data-chronicle-id]").dataset.chronicleId;
     new ChronicleSheetApp({ actor, chronicleId, editMode: false }).render(true);
   });
 
   // 4. Edit Chronicle
-  list.find('[data-action="edit-item"]').on("click", (ev) => {
+  list.find('[data-action="edit-chronicle"]').on("click", (ev) => {
     ev.preventDefault();
     const chronicleId = ev.currentTarget.closest("[data-chronicle-id]").dataset.chronicleId;
     new ChronicleSheetApp({ actor, chronicleId, editMode: true }).render(true);
   });
 
   // 5. Delete Chronicle (Using Foundry DialogV2 instead of browser confirm)
-  list.find('[data-action="delete-item"]').on("click", async (ev) => {
+  list.find('[data-action="delete-chronicle"]').on("click", async (ev) => {
     ev.preventDefault();
     const chronicleId = ev.currentTarget.closest("[data-chronicle-id]").dataset.chronicleId;
     const chronicles = foundry.utils.deepClone(actor.getFlag(MODULE_ID, "chronicles") || []);
@@ -299,7 +301,7 @@ function activateSocietyTabListeners(societyTab, actor) {
   });
 
   // 6. Chronicle to Chat (Mimics native PF2e/SF2e item-to-chat card)
-  list.find('[data-action="item-to-chat"]').on("click", async (ev) => {
+  list.find('[data-action="chronicle-to-chat"]').on("click", async (ev) => {
     ev.preventDefault();
     const chronicleId = ev.currentTarget.closest("[data-chronicle-id]").dataset.chronicleId;
     const chronicles = actor.getFlag(MODULE_ID, "chronicles") || [];
@@ -310,7 +312,7 @@ function activateSocietyTabListeners(societyTab, actor) {
   });
 
   // 7. Drag-and-Drop Adventure Template from Compendium onto Society Tab
-  const dropZone = societyTab;
+  const dropZone = societyTab[0];
   dropZone.addEventListener("dragover", (ev) => {
     ev.preventDefault();
     dropZone.classList.add("chronicle-list-dragover");

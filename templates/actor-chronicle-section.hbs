@@ -17,7 +17,7 @@
     {{#each chronicles as |c|}}
       <li class="item feat-item" data-chronicle-id="{{c.id}}">
         <div class="item-name">
-          <a class="item-image framed" data-action="item-to-chat">
+          <a class="item-image framed" data-action="chronicle-to-chat">
             <span class="chronicle-badge-num">#{{c.reporting.chronicleNumber}}</span>
           </a>
 
@@ -42,10 +42,10 @@
         </div>
 
         <div class="item-controls">
-          <a data-action="view-item" data-tooltip="Examine Sheet"><i class="fa-solid fa-eye"></i></a>
+          <a data-action="view-chronicle" data-tooltip="Examine Sheet"><i class="fa-solid fa-eye"></i></a>
           {{#if ../canEdit}}
-            <a data-action="edit-item" data-tooltip="PF2E.EditItemTitle"><i class="fa-solid fa-fw fa-edit"></i></a>
-            <a data-action="delete-item" data-tooltip="PF2E.DeleteItemTitle"><i class="fa-solid fa-fw fa-trash"></i></a>
+            <a data-action="edit-chronicle" data-tooltip="PF2E.EditItemTitle"><i class="fa-solid fa-fw fa-edit"></i></a>
+            <a data-action="delete-chronicle" data-tooltip="PF2E.DeleteItemTitle"><i class="fa-solid fa-fw fa-trash"></i></a>
           {{/if}}
         </div>
       </li>
