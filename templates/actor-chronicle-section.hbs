@@ -1,68 +1,58 @@
-<section class="pfs-sfs-chronicles-section {{#if isSF2e}}theme-sf2e{{else}}theme-pf2e{{/if}}">
-  <header class="chronicles-section-header">
-    <h3>
-      <i class="fa-solid fa-scroll"></i> Chronicle Sheets
-    </h3>
-    {{#if canEdit}}
-      <div class="chronicles-header-controls">
-        <button type="button" data-action="browse-compendium" class="chronicle-ctrl-btn" title="Open Adventure Compendium">
-          <i class="fa-solid fa-book-atlas"></i> Compendium
-        </button>
-        <button type="button" data-action="create-chronicle" class="chronicle-ctrl-btn primary" title="Create Blank Chronicle Sheet">
-          <i class="fa-solid fa-plus"></i> New Chronicle
-        </button>
-      </div>
-    {{/if}}
-  </header>
-
-  {{#if chronicles.length}}
-    <table class="chronicles-table">
-      <thead>
-        <tr>
-          <th style="width: 45px;">#</th>
-          <th style="width: 85px;">ID</th>
-          <th>Adventure</th>
-          <th style="width: 55px;">Lvl</th>
-          <th style="width: 65px;">XP</th>
-          <th style="width: 85px;">{{currencyShort}}</th>
-          <th style="width: 90px;">Date</th>
-          <th style="width: 95px; text-align: right;">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        {{#each chronicles as |c|}}
-          <tr data-chronicle-id="{{c.id}}">
-            <td class="col-num"><strong>{{c.reporting.chronicleNumber}}</strong></td>
-            <td class="col-id">{{c.fixed.adventureId}}</td>
-            <td class="col-name">
-              <a data-action="view-chronicle" title="Examine Chronicle Sheet">
-                {{c.fixed.adventureName}}
-              </a>
-              {{#if c.fixed.isInfinite}}
-                <span class="mini-infinite" title="Infinite Content">∞</span>
-              {{/if}}
-              {{#if c.reporting.slowTrack}}
-                <span class="mini-slow" title="Slow Track">Slow</span>
-              {{/if}}
-            </td>
-            <td class="col-lvl">{{c.reporting.characterLevel}}</td>
-            <td class="col-xp">+{{c.reporting.xpGained}}</td>
-            <td class="col-curr">+{{c.reporting.currencyGained}}</td>
-            <td class="col-date">{{c.reporting.date}}</td>
-            <td class="col-actions">
-              <a data-action="view-chronicle" title="Examine Sheet"><i class="fa-solid fa-eye"></i></a>
-              {{#if ../canEdit}}
-                <a data-action="edit-chronicle" title="Edit Chronicle"><i class="fa-solid fa-pen-to-square"></i></a>
-                <a data-action="delete-chronicle" class="danger" title="Delete Chronicle"><i class="fa-solid fa-trash"></i></a>
-              {{/if}}
-            </td>
-          </tr>
-        {{/each}}
-      </tbody>
-    </table>
-  {{else}}
-    <div class="chronicles-empty-state">
-      <p>No Chronicle Sheets recorded yet. Click <strong>+ New Chronicle</strong> or drag an Adventure from the Compendium here.</p>
-    </div>
+<header class="chronicles-section-header">
+  Chronicle Sheets
+  {{#if canEdit}}
+    <header data-group-id="pfs-chronicles">
+      <button type="button" data-action="create-chronicle">
+        <i class="fa-solid fa-plus"></i> Create Chronicle
+      </button>
+      <button type="button" data-action="browse-compendium">
+        <i class="fa-solid fa-magnifying-glass"></i> Browse
+      </button>
+    </header>
   {{/if}}
-</section>
+</header>
+
+{{#if chronicles.length}}
+  <ol class="chronicles-list actions-list directory-list">
+    {{#each chronicles as |c|}}
+      <li class="item feat-item" data-chronicle-id="{{c.id}}">
+        <div class="item-name">
+          <a class="item-image framed" data-action="item-to-chat">
+            <span class="chronicle-badge-num">#{{c.reporting.chronicleNumber}}</span>
+          </a>
+
+          <div class="chronicle-title-group">
+            <h4>
+              {{#if c.fixed.adventureId}}<strong>{{c.fixed.adventureId}}</strong> — {{/if}}{{c.fixed.adventureName}}
+              {{#if c.fixed.isInfinite}}<span class="mini-infinite" title="Infinite Content">∞</span>{{/if}}
+              {{#if c.reporting.slowTrack}}<span class="mini-slow" title="Slow Track">Slow</span>{{/if}}
+            </h4>
+            <div class="chronicle-submeta">
+              <span>Lvl {{c.reporting.characterLevel}}</span>
+              <span>•</span>
+              <span>+{{c.reporting.xpGained}} XP</span>
+              <span>•</span>
+              <span>+{{c.reporting.currencyGained}} {{../currencyShort}}</span>
+              {{#if c.reporting.date}}
+                <span>•</span>
+                <span>{{c.reporting.date}}</span>
+              {{/if}}
+            </div>
+          </div>
+        </div>
+
+        <div class="item-controls">
+          <a data-action="view-item" data-tooltip="Examine Sheet"><i class="fa-solid fa-eye"></i></a>
+          {{#if ../canEdit}}
+            <a data-action="edit-item" data-tooltip="PF2E.EditItemTitle"><i class="fa-solid fa-fw fa-edit"></i></a>
+            <a data-action="delete-item" data-tooltip="PF2E.DeleteItemTitle"><i class="fa-solid fa-fw fa-trash"></i></a>
+          {{/if}}
+        </div>
+      </li>
+    {{/each}}
+  </ol>
+{{else}}
+  <div class="chronicles-empty-state">
+    <p>No Chronicle Sheets recorded yet. Click <strong>+ Create Chronicle</strong> or drag an Adventure from the Compendium here.</p>
+  </div>
+{{/if}}

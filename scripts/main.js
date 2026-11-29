@@ -234,11 +234,11 @@ Hooks.on("renderCharacterSheetPF2e", async (sheet, html, data) => {
  * Binds click and drag-and-drop listeners to the injected Society Tab section.
  */
 function activateSocietyTabListeners(societyTab, actor) {
-  const section = societyTab.find(".pfs-sfs-chronicles-section");
-  if (!section.length) return;
+  const header = societyTab.find(".chronicles-section-header");
+  if (!header.length) return;
 
   // 1. Create New Blank Chronicle
-  section.find('[data-action="create-chronicle"]').on("click", async (ev) => {
+  header.find('[data-action="create-chronicle"]').on("click", async (ev) => {
     ev.preventDefault();
     const newChronicle = createChronicleForActor(actor);
     const current = foundry.utils.deepClone(actor.getFlag(MODULE_ID, "chronicles") || []);
@@ -250,7 +250,7 @@ function activateSocietyTabListeners(societyTab, actor) {
   });
 
   // 2. Open Adventure Compendium Pack
-  section.find('[data-action="browse-compendium"]').on("click", (ev) => {
+  header.find('[data-action="browse-compendium"]').on("click", (ev) => {
     ev.preventDefault();
     const pack = game.packs.get(`${MODULE_ID}.adventure-chronicles`);
     if (pack) {
@@ -260,22 +260,25 @@ function activateSocietyTabListeners(societyTab, actor) {
     }
   });
 
+  const list = societyTab.find(".chronicles-list");
+  if (!list.length) return;
+
   // 3. View Chronicle (Official Paizo Sheet View)
-  section.find('[data-action="view-chronicle"]').on("click", (ev) => {
+  list.find('[data-action="view-item"]').on("click", (ev) => {
     ev.preventDefault();
     const chronicleId = ev.currentTarget.closest("[data-chronicle-id]").dataset.chronicleId;
     new ChronicleSheetApp({ actor, chronicleId, editMode: false }).render(true);
   });
 
   // 4. Edit Chronicle
-  section.find('[data-action="edit-chronicle"]').on("click", (ev) => {
+  list.find('[data-action="edit-item"]').on("click", (ev) => {
     ev.preventDefault();
     const chronicleId = ev.currentTarget.closest("[data-chronicle-id]").dataset.chronicleId;
     new ChronicleSheetApp({ actor, chronicleId, editMode: true }).render(true);
   });
 
   // 5. Delete Chronicle (Using Foundry DialogV2 instead of browser confirm)
-  section.find('[data-action="delete-chronicle"]').on("click", async (ev) => {
+  list.find('[data-action="delete-item"]').on("click", async (ev) => {
     ev.preventDefault();
     const chronicleId = ev.currentTarget.closest("[data-chronicle-id]").dataset.chronicleId;
     const chronicles = foundry.utils.deepClone(actor.getFlag(MODULE_ID, "chronicles") || []);
@@ -294,8 +297,13 @@ function activateSocietyTabListeners(societyTab, actor) {
     }
   });
 
-  // 6. Drag-and-Drop Adventure Template from Compendium onto Society Tab
-  const dropZone = section[0];
+  // 7. Chronicle to Chat
+  list.find('[data-action="item-to-chat"]').on("click", async (ev) => {
+  // TODO
+  });
+
+  // 7. Drag-and-Drop Adventure Template from Compendium onto Society Tab
+  const dropZone = societyTab;
   dropZone.addEventListener("dragover", (ev) => {
     ev.preventDefault();
     dropZone.classList.add("chronicle-list-dragover");
