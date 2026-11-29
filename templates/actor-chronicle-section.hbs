@@ -63,5 +63,12 @@
 {{else}}
   <div class="chronicles-empty-state">
     <p>No Chronicle Sheets recorded yet. Click <strong>+ Create Chronicle</strong> or drag an Adventure from the Compendium here.</p>
+    {{#if canEdit}}
+      <div style="margin-top: 8px;">
+        <button type="button" data-action="import-pfstracker" class="chronicle-sheet-btn" title="Import character history from a pfstracker.net CSV export">
+          <i class="fa-solid fa-file-import"></i> Import PFSTracker CSV
+        </button>
+      </div>
+    {{/if}}
   </div>
 {{/if}}

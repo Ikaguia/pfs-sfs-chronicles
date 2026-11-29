@@ -266,6 +266,12 @@ function activateSocietyTabListeners(societyTab, actor) {
     }
   });
 
+  // 2B. Import PFSTracker CSV (shown when character has no chronicles)
+  societyTab.find('[data-action="import-pfstracker"]').on("click", async (ev) => {
+    ev.preventDefault();
+    await promptPfsTrackerImport(actor);
+  });
+
   const list = societyTab.find(".chronicles-list");
   if (!list.length) return;
 
@@ -343,7 +349,9 @@ function activateSocietyTabListeners(societyTab, actor) {
       return;
     }
 
+    if (dropData?.type !== "JournalEntry") return;
     if (!dropData?.uuid) return;
+
     const doc = await fromUuid(dropData.uuid);
     if (!doc) return;
 
@@ -505,12 +513,34 @@ async function toggleApplyChronicle(actor, chronicleId) {
         .join(", ")
     : "None";
 
+  const isCharCreation =
+    (fixed.type || "").toLowerCase() === "character creation" ||
+    (Number(reporting.chronicleNumber) === 0 && (fixed.adventureName || "").toLowerCase().includes("character creation"));
+
+  const currentLevel = Number(actor.system?.details?.level?.value) || 1;
+  let projectedLevel = currentLevel;
+  if (isCharCreation) {
+    projectedLevel = Math.max(1, Number(reporting.characterLevel) || 1);
+  } else if (xpDelta !== 0 && actor.system?.details?.xp?.value !== undefined) {
+    const currentXp = Number(actor.system.details.xp.value) || 0;
+    const partialXp = (currentXp % 12) + xpDelta;
+    if (partialXp >= 12) {
+      projectedLevel = currentLevel + Math.floor(partialXp / 12);
+    }
+  }
+
   if (!isApplied) {
+    const levelChangeLine =
+      projectedLevel !== currentLevel
+        ? `<li><strong>Level Up:</strong> Level ${currentLevel} &rarr; <strong>Level ${projectedLevel}</strong></li>`
+        : "";
+
     const confirmed = await foundry.applications.api.DialogV2.confirm({
       window: { title: `Apply Chronicle #${currentNum}` },
       content: `
         <p>Apply rewards from <strong>#${currentNum} - ${Handlebars.escapeExpression(fixed.adventureName)}</strong> to <strong>${Handlebars.escapeExpression(actor.name)}</strong>?</p>
         <ul>
+          ${levelChangeLine}
           <li><strong>XP:</strong> +${xpDelta} XP</li>
           <li><strong>Net ${sysConfig.currencyShort}:</strong> ${netCurrencyDelta >= 0 ? `+${netCurrencyDelta}` : netCurrencyDelta} ${sysConfig.currencyShort}</li>
           <li><strong>Reputation:</strong> ${repSummary}</li>
@@ -525,6 +555,9 @@ async function toggleApplyChronicle(actor, chronicleId) {
     chronicle.reporting.applied = true;
     await actor.setFlag(MODULE_ID, "chronicles", chronicles);
     ui.notifications.info(`Applied Chronicle #${currentNum}: ${fixed.adventureName}`);
+
+    // Show combined popup for newly reached Faction Reputation tiers & Wayfinder eligibility
+    await showChronicleMilestonesPopup(actor, chronicle, chronicles);
   } else {
     // Check if any applied chronicle has a higher Chronicle #
     const higherApplied = chronicles.filter(
@@ -563,20 +596,61 @@ async function toggleApplyChronicle(actor, chronicleId) {
 }
 
 /**
- * Applies (+1) or reverts (-1) XP, Currency, Reputation, and Compendium Boons on an Actor.
+ * Applies (+1) or reverts (-1) XP, Level, Currency, Reputation, and Compendium Boons on an Actor.
+ * Captures pre-update reputation snapshot on `chronicle._prevRepSnapshot` when applying.
  */
 async function applyChronicleRewardsToActor(actor, chronicle, direction) {
   const isSF2e = game.system.id === "sf2e";
+  const sysConfig = isSF2e ? config.sf2e : config.pf2e;
   const { fixed, reporting } = chronicle;
   const updates = {};
 
-  // 1. XP
-  const xpDelta = (Number(reporting.xpGained) || 0) * direction;
-  if (xpDelta !== 0) {
-    if (actor.system?.details?.xp?.value !== undefined) {
-      updates["system.details.xp.value"] = Math.max(0, (Number(actor.system.details.xp.value) || 0) + xpDelta);
-    } else if (actor.system?.pfs?.xp !== undefined) {
-      updates["system.pfs.xp"] = Math.max(0, (Number(actor.system.pfs.xp) || 0) + xpDelta);
+  const isCharCreation =
+    (fixed.type || "").toLowerCase() === "character creation" ||
+    (Number(reporting.chronicleNumber) === 0 && (fixed.adventureName || "").toLowerCase().includes("character creation"));
+
+  // Snapshot reputation & level before applying so milestone popups can detect crossed thresholds
+  if (direction === 1) {
+    const prevRep = {};
+    const pfsRep = actor.system?.pfs?.reputation || {};
+    for (const code of Object.keys(sysConfig.factions || {})) {
+      const lower = code.toLowerCase();
+      prevRep[code] = Number(pfsRep[lower] ?? pfsRep[code] ?? 0) || 0;
+    }
+    chronicle._prevRepSnapshot = prevRep;
+  }
+
+  // 1. Level & XP Progression
+  if (isCharCreation) {
+    const targetLevel = Math.max(1, Number(reporting.characterLevel) || 1);
+    if (direction === 1) {
+      updates["system.details.level.value"] = targetLevel;
+    } else if (direction === -1) {
+      updates["system.details.level.value"] = 1;
+    }
+  } else {
+    const xpDelta = (Number(reporting.xpGained) || 0) * direction;
+    if (xpDelta !== 0) {
+      const currentLevel = Number(actor.system?.details?.level?.value) || 1;
+      if (actor.system?.details?.xp?.value !== undefined) {
+        const currentXp = Number(actor.system.details.xp.value) || 0;
+        const partialXp = currentXp % 12 + xpDelta;
+        const totalXp = currentXp + xpDelta;
+        if (partialXp >= 12) {
+          const levelsGained = Math.floor(partialXp / 12);
+          updates["system.details.level.value"] = currentLevel + levelsGained;
+          updates["system.details.xp.value"] = totalXp;
+        } else if (partialXp < 0) {
+          const levelsLost = Math.ceil(Math.abs(totalXp) / 12);
+          const newLevel = Math.max(1, currentLevel - levelsLost);
+          updates["system.details.level.value"] = newLevel;
+          updates["system.details.xp.value"] = Math.max(0, totalXp);
+        } else {
+          updates["system.details.xp.value"] = totalXp;
+        }
+      } else if (actor.system?.pfs?.xp !== undefined) {
+        updates["system.pfs.xp"] = Math.max(0, (Number(actor.system.pfs.xp) || 0) + xpDelta);
+      }
     }
   }
 
@@ -649,4 +723,677 @@ async function applyChronicleRewardsToActor(actor, chronicle, direction) {
       await actor.deleteEmbeddedDocuments("Item", createdIds);
     }
   }
+}
+
+/**
+ * Displays a combined DialogV2 popup when applying a chronicle crosses one or more
+ * Faction Reputation thresholds (Liked, Admired, Revered), and/or reaches the 2nd
+ * applied adventure chronicle (Wayfinder boon eligibility).
+ */
+async function showChronicleMilestonesPopup(actor, appliedChronicle, allChronicles) {
+  const isSF2e = game.system.id === "sf2e";
+  const sysConfig = isSF2e ? config.sf2e : config.pf2e;
+  const tiers = sysConfig.reputationTiers || [];
+  const factionBoons = sysConfig.boons?.factionBoons || sysConfig.factionBoons || {};
+  const wayfinderBoon = sysConfig.boons?.wayfinder || sysConfig.wayfinderBoon;
+
+  const prevRep = appliedChronicle._prevRepSnapshot || {};
+  delete appliedChronicle._prevRepSnapshot;
+
+  const getTierIndex = (repVal) => {
+    const val = Number(repVal) || 0;
+    for (let i = tiers.length - 1; i >= 0; i--) {
+      if (val >= tiers[i].min) return i;
+    }
+    return 0;
+  };
+
+  // Determine the highest tier index reached across ANY faction before this chronicle
+  const prevMaxTierAcrossAll = Object.values(prevRep).reduce(
+    (max, val) => Math.max(max, getTierIndex(val)),
+    0
+  );
+
+  const pfsRep = actor.system?.pfs?.reputation || {};
+  const unlockedTierSections = [];
+  let oldTotalRep = 0;
+  let newTotalRep = 0;
+  let highestNewTierIndex = prevMaxTierAcrossAll;
+
+  for (const [facCode, facLabel] of Object.entries(sysConfig.factions || {})) {
+    const oldVal = Number(prevRep[facCode]) || 0;
+    const newVal = Number(pfsRep[facCode.toLowerCase()] ?? pfsRep[facCode] ?? oldVal) || 0;
+    const oldTierIdx = getTierIndex(oldVal);
+    const newTierIdx = getTierIndex(newVal);
+    oldTotalRep += oldVal;
+    newTotalRep += newVal;
+
+    if (newTierIdx > oldTierIdx) {
+      for (let tIdx = oldTierIdx + 1; tIdx <= newTierIdx; tIdx++) {
+        const tierObj = tiers[tIdx];
+        if (!tierObj || tierObj.id === "ignored") continue;
+
+        const isFirstFactionAtTier = tIdx > highestNewTierIndex;
+        if (isFirstFactionAtTier) highestNewTierIndex = tIdx;
+
+        const boonsList = [];
+        // Any Faction boons (when this is the first faction to reach this tier)
+        if (isFirstFactionAtTier && factionBoons.ANY?.[tierObj.id]?.length) {
+          boonsList.push(...factionBoons.ANY[tierObj.id].map((b) => ({ ...b, category: "Any Faction" })));
+        }
+        // Specific Faction boons
+        if (factionBoons[facCode]?.[tierObj.id]?.length) {
+          boonsList.push(...factionBoons[facCode][tierObj.id].map((b) => ({ ...b, category: facLabel })));
+        }
+
+        unlockedTierSections.push({
+          facCode,
+          facLabel,
+          newVal,
+          tierLabel: tierObj.label,
+          boonsList
+        });
+      }
+    }
+  }
+
+  // All Factions boons (based on total reputation)
+  const oldTierIdx = getTierIndex(oldTotalRep);
+  const newTierIdx = getTierIndex(newTotalRep);
+  if (newTierIdx > oldTierIdx) {
+    for (let tIdx = oldTierIdx + 1; tIdx <= newTierIdx; tIdx++) {
+      const tierObj = tiers[tIdx];
+      if (!tierObj || tierObj.id === "ignored") continue;
+
+      const boonsList = [];
+      if (factionBoons.ALL?.[tierObj.id]?.length) {
+        boonsList.push(...factionBoons.ALL[tierObj.id].map((b) => ({ ...b, category: "All Factions" })));
+      }
+
+      unlockedTierSections.push({
+        facCode: "ALL",
+        facLabel: "Pathfinder Society",
+        newVal: newTotalRep,
+        tierLabel: tierObj.label,
+        boonsList
+      });
+    }
+  }
+
+  // Helper to detect Character Creation chronicles
+  const isCharacterCreationChronicle = (c) => {
+    const typeLower = (c.fixed?.type || "").toLowerCase();
+    const nameLower = (c.fixed?.adventureName || "").toLowerCase();
+    return (
+      typeLower === "character creation" ||
+      (Number(c.reporting?.chronicleNumber) === 0 && nameLower.includes("character creation"))
+    );
+  };
+
+  // Count applied non-creation chronicles (including the one just applied)
+  const appliedAdventureCount = allChronicles.filter(
+    (c) => (c.id === appliedChronicle.id || c.reporting?.applied) && !isCharacterCreationChronicle(c)
+  ).length;
+
+  const isAppliedAdventure = !isCharacterCreationChronicle(appliedChronicle);
+  const unlockedWayfinder =
+    Boolean(wayfinderBoon) &&
+    isAppliedAdventure &&
+    appliedAdventureCount === (wayfinderBoon.chronicleThreshold ?? 2);
+
+  if (!unlockedTierSections.length && !unlockedWayfinder) return;
+
+  const formatBoonEntry = (b) => {
+    const label = Handlebars.escapeExpression(b.name);
+    const acpTag = b.acp ? ` <span style="font-size: 0.85em; opacity: 0.8;">[${b.acp} AcP]</span>` : "";
+    return b.uuid ? `@UUID[${b.uuid}]{${label}}${acpTag}` : `<strong>${label}</strong>${acpTag}`;
+  };
+
+  // Collect all free boons (no AcP cost) with valid UUIDs so we can offer a 1-click apply button
+  const freeBoonsToApply = [];
+  const seenFreeUuids = new Set();
+
+  let bodyHtml = "";
+
+  if (unlockedTierSections.length) {
+    bodyHtml += `<h3 style="margin: 6px 0;"><i class="fa-solid fa-award"></i> Faction Reputation Threshold Reached!</h3>`;
+    for (const sec of unlockedTierSections) {
+      const freeBoons = sec.boonsList.filter((b) => !b.acp);
+      const paidBoons = sec.boonsList.filter((b) => Number(b.acp) > 0);
+
+      for (const fb of freeBoons) {
+        if (fb.uuid && !seenFreeUuids.has(fb.uuid)) {
+          seenFreeUuids.add(fb.uuid);
+          freeBoonsToApply.push(fb);
+        }
+      }
+
+      bodyHtml += `
+        <div style="margin-bottom: 10px; padding: 8px 10px; background: rgba(0,0,0,0.04); border-left: 3px solid #5e0000; border-radius: 3px;">
+          <p style="margin: 0 0 6px;">
+            <strong>${Handlebars.escapeExpression(actor.name)}</strong> is now <strong>${Handlebars.escapeExpression(sec.tierLabel)}</strong> with <strong>${Handlebars.escapeExpression(sec.facLabel)}</strong> (${sec.newVal} Reputation)!
+          </p>
+          ${
+            freeBoons.length
+              ? `<p style="margin: 4px 0 2px; font-size: 0.9em; font-weight: 700; color: #15803d;">Free Boons (0 AcP):</p>
+                 <ul style="margin: 0 0 6px; padding-left: 18px;">
+                   ${freeBoons
+                     .map(
+                       (b) =>
+                         `<li>${formatBoonEntry(b)} <span style="font-size: 0.85em; opacity: 0.8;">(${Handlebars.escapeExpression(b.category)})</span></li>`
+                     )
+                     .join("")}
+                 </ul>`
+              : ""
+          }
+          ${
+            paidBoons.length
+              ? `<p style="margin: 4px 0 2px; font-size: 0.9em; font-weight: 700;">Available for Purchase (AcP):</p>
+                 <ul style="margin: 0; padding-left: 18px;">
+                   ${paidBoons
+                     .map(
+                       (b) =>
+                         `<li>${formatBoonEntry(b)} <span style="font-size: 0.85em; opacity: 0.8;">(${Handlebars.escapeExpression(b.category)})</span></li>`
+                     )
+                     .join("")}
+                 </ul>`
+              : ""
+          }
+        </div>
+      `;
+    }
+  }
+
+  if (unlockedWayfinder) {
+    if (wayfinderBoon.uuid && !seenFreeUuids.has(wayfinderBoon.uuid)) {
+      seenFreeUuids.add(wayfinderBoon.uuid);
+      freeBoonsToApply.push({
+        name: wayfinderBoon.name,
+        uuid: wayfinderBoon.uuid,
+        category: "Pathfinder Society"
+      });
+    }
+
+    const wfLink = wayfinderBoon.uuid
+      ? `@UUID[${wayfinderBoon.uuid}]{${Handlebars.escapeExpression(wayfinderBoon.name)}}`
+      : `<strong>${Handlebars.escapeExpression(wayfinderBoon.name)}</strong>`;
+    bodyHtml += `
+      <div style="margin-top: 8px; padding: 8px 10px; background: rgba(11, 79, 108, 0.08); border-left: 3px solid #0b4f6c; border-radius: 3px;">
+        <h3 style="margin: 0 0 4px;"><i class="fa-solid fa-compass"></i> Free Boon Unlocked: Wayfinder!</h3>
+        <p style="margin: 0;">
+          Having completed <strong>${appliedAdventureCount}</strong> Chronicle Sheets, <strong>${Handlebars.escapeExpression(actor.name)}</strong> now qualifies for a free ${wfLink}!
+        </p>
+      </div>
+    `;
+  }
+
+  const enrichedHtml = await foundry.applications.ux.TextEditor.implementation.enrichHTML(bodyHtml, {
+    async: true
+  });
+
+  if (freeBoonsToApply.length) {
+    await foundry.applications.api.DialogV2.wait({
+      window: {
+        title: `Society Milestones Unlocked — ${actor.name}`,
+        icon: "fa-solid fa-award"
+      },
+      content: enrichedHtml,
+      buttons: [
+        {
+          action: "applyFreeBoons",
+          label: `Apply All Free Boons (${freeBoonsToApply.length})`,
+          icon: "fa-solid fa-wand-magic-sparkles",
+          default: true,
+          callback: async () => {
+            const itemsToCreate = [];
+            const addedNames = [];
+            for (const boon of freeBoonsToApply) {
+              // Avoid duplicating if the actor already owns this exact compendium boon
+              const alreadyOwned = actor.items.some(
+                (i) => i.flags?.core?.sourceId === boon.uuid || i._stats?.compendiumSource === boon.uuid || i.name === boon.name
+              );
+              if (alreadyOwned) continue;
+
+              const doc = await fromUuid(boon.uuid).catch(() => null);
+              if (doc) {
+                const obj = doc.toObject();
+                delete obj._id;
+                itemsToCreate.push(obj);
+                addedNames.push(doc.name);
+              }
+            }
+
+            if (itemsToCreate.length) {
+              await actor.createEmbeddedDocuments("Item", itemsToCreate);
+              ui.notifications.info(`Added free boon(s) to ${actor.name}: ${addedNames.join(", ")}`);
+            } else {
+              ui.notifications.info(`${actor.name} already has all unlocked free boons.`);
+            }
+          }
+        },
+        {
+          action: "dismiss",
+          label: "Close",
+          icon: "fa-solid fa-check"
+        }
+      ],
+      rejectClose: false
+    });
+  } else {
+    await foundry.applications.api.DialogV2.prompt({
+      window: {
+        title: `Society Milestones Unlocked — ${actor.name}`,
+        icon: "fa-solid fa-award"
+      },
+      content: enrichedHtml,
+      ok: {
+        label: "Awesome!",
+        icon: "fa-solid fa-check"
+      },
+      rejectClose: false
+    });
+  }
+}
+
+/* ==========================================================================
+ * 4. PFSTRACKER.NET CSV IMPORTER
+ * ========================================================================== */
+
+/**
+ * Prompts the user to select a PFSTracker .csv export file and imports its chronicles.
+ * @param {Actor} actor
+ */
+async function promptPfsTrackerImport(actor) {
+  const result = await foundry.applications.api.DialogV2.prompt({
+    window: { title: "Import PFSTracker CSV" },
+    content: `
+      <div class="form-group">
+        <label>Select PFSTracker Character Export (.csv)</label>
+        <input type="file" name="csvFile" accept=".csv,text/csv" required />
+        <p class="notes" style="font-size: 0.82em; color: #555; margin-top: 4px;">
+          Export your character from <strong>pfstracker.net</strong> as a <code>.csv</code> file and select it here. Matching Adventure Templates from the Compendium will be linked automatically when found.
+        </p>
+      </div>
+      <div class="form-group" style="margin-top: 8px;">
+        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+          <input type="checkbox" name="markApplied" checked />
+          Mark imported chronicles as already applied to this character sheet
+        </label>
+      </div>
+    `,
+    ok: {
+      label: "Import Chronicles",
+      icon: "fa-solid fa-file-import",
+      callback: async (event, button) => {
+        const fileInput = button.form.elements.csvFile;
+        const file = fileInput?.files?.[0];
+        if (!file) return null;
+        const text = await file.text();
+        return {
+          text,
+          markApplied: Boolean(button.form.elements.markApplied?.checked)
+        };
+      }
+    },
+    rejectClose: false
+  });
+
+  if (!result?.text) return;
+
+  try {
+    const imported = await importPfsTrackerCsv(actor, result.text, {
+      markApplied: result.markApplied
+    });
+    ui.notifications.info(`Successfully imported ${imported.length} Chronicle Sheet(s) from PFSTracker!`);
+  } catch (err) {
+    console.error(`${MODULE_ID} | PFSTracker CSV import failed:`, err);
+    ui.notifications.error(`Failed to import PFSTracker CSV: ${err.message}`);
+  }
+}
+
+/**
+ * Parses a PFSTracker CSV string into Chronicle objects and saves them onto the Actor.
+ * @param {Actor} actor
+ * @param {string} csvText
+ * @param {Object} [options]
+ * @param {boolean} [options.markApplied=true]
+ */
+export async function importPfsTrackerCsv(actor, csvText, { markApplied = true } = {}) {
+  const rows = parseCsvRows(csvText);
+  if (rows.length < 2) {
+    throw new Error("CSV file contains no data rows.");
+  }
+
+  const headers = rows[0].map((h) => h.trim());
+  const records = rows.slice(1).map((row) => {
+    const obj = {};
+    headers.forEach((h, idx) => {
+      obj[h] = (row[idx] ?? "").trim();
+    });
+    return obj;
+  });
+
+  // Sort rows by numeric "chronicle" field ascending, keeping "chronicle" base rows before sub-entries
+  const typeOrder = { chronicle: 0, "earn income": 1, buy: 2 };
+  records.sort((a, b) => {
+    const numA = Number(a["chronicle"]) || 0;
+    const numB = Number(b["chronicle"]) || 0;
+    if (numA !== numB) return numA - numB;
+    const ordA = typeOrder[(a["type"] || "").toLowerCase()] ?? 3;
+    const ordB = typeOrder[(b["type"] || "").toLowerCase()] ?? 3;
+    return ordA - ordB;
+  });
+
+  // Group rows sharing the same numeric "chronicle" value into a single chronicle entry
+  const groupedByChronicle = new Map();
+  for (const rec of records) {
+    const num = Number(rec["chronicle"]) || 0;
+    if (!groupedByChronicle.has(num)) {
+      groupedByChronicle.set(num, []);
+    }
+    groupedByChronicle.get(num).push(rec);
+  }
+
+  // Build lookup index of Compendium / World Adventure Templates by adventureId or name
+  const templateById = new Map();
+  const templateByName = new Map();
+  const registerTemplate = (tpl) => {
+    if (!tpl) return;
+    if (tpl.adventureId) templateById.set(tpl.adventureId.toLowerCase().trim(), tpl);
+    if (tpl.adventureName) templateByName.set(tpl.adventureName.toLowerCase().trim(), tpl);
+  };
+
+  for (const j of game.journal) {
+    registerTemplate(j.getFlag(MODULE_ID, "templateData"));
+  }
+  const pack = game.packs.get(`${MODULE_ID}.adventure-chronicles`);
+  if (pack) {
+    const docs = await pack.getDocuments();
+    for (const d of docs) registerTemplate(d.getFlag(MODULE_ID, "templateData"));
+  }
+
+  const isSF2e = game.system.id === "sf2e";
+  const sysConfig = isSF2e ? config.sf2e : config.pf2e;
+
+  // Map PFSTracker faction names / abbreviations to our faction codes
+  const factionNameToCode = {};
+  const normalizeFactionKey = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  for (const [code, label] of Object.entries(sysConfig.factions || {})) {
+    factionNameToCode[normalizeFactionKey(code)] = code;
+    factionNameToCode[normalizeFactionKey(label)] = code;
+  }
+
+  let runningXp = 0;
+  let runningCurrency = 0;
+  const importedChronicles = [];
+  const sortedChronicleNums = [...groupedByChronicle.keys()].sort((a, b) => a - b);
+
+  const characterCreation = (groupedByChronicle.get(0)?.[0]?.type === "character creation") ? groupedByChronicle.get(0)[0] : null;
+  const starterLevel = Number(characterCreation.level) || 1;
+  const xpOffset = starterLevel * 12;
+
+  for (const chronicleNumber of sortedChronicleNums) {
+    const groupRows = groupedByChronicle.get(chronicleNumber);
+    const baseRec = groupRows.find((r) => (r["type"] || "").toLowerCase() === "chronicle") || groupRows[0];
+
+    const rawAdv = baseRec["item"] || "";
+    const parsedAdv = parsePfsTrackerAdventure(rawAdv);
+
+    const matchedTemplate =
+      templateById.get(parsedAdv.adventureId.toLowerCase()) ||
+      templateByName.get(parsedAdv.adventureName.toLowerCase()) ||
+      null;
+    const baseChronicle = createChronicleForActor(actor, matchedTemplate || {});
+
+    const charLevel = starterLevel + Math.floor(runningXp / 12);
+    let xpGained = 0;
+    let scenarioGold = 0;
+    let earnedIncome = 0;
+    let currencySpent = 0;
+    const repGained = {};
+    const downtimeActivities = [];
+    const purchaseNotes = [];
+
+    for (const rec of groupRows) {
+      const rowType = (rec["type"] || "").toLowerCase();
+      const moneyVal = Number(rec["money"]) || 0;
+      const xpVal = Number(rec["xp"]) || 0;
+
+      xpGained += xpVal;
+
+      // Parse faction reputation changes from "faction" column (e.g. "EA: 4" or "Envoy's Alliance +4" or "EA")
+      if (rec["faction"]) {
+        parsePfsTrackerFaction(rec["faction"], factionNameToCode, repGained);
+      }
+
+      if (rowType === "earn income") {
+        const inc = Math.abs(moneyVal);
+        earnedIncome += inc;
+        downtimeActivities.push({
+          id: foundry.utils.randomID(6),
+          type: "earnIncome",
+          name: rec["item"] || "Earn Income",
+          skill: "society",
+          proficiency: 1,
+          taskLevel: Math.max(0, charLevel - 2),
+          degree: 2,
+          earnedCurrency: inc,
+          days: 8
+        });
+      } else if (rowType === "buy") {
+        const spentAmt = Math.abs(moneyVal);
+        currencySpent += spentAmt;
+        const itemLabel = rec["item"] || "Item";
+        purchaseNotes.push(`Bought ${itemLabel} for ${spentAmt} ${sysConfig.currencyShort}`);
+      } else if (rowType === "character creation") {
+        baseChronicle.fixed.type = "character creation";
+        scenarioGold += moneyVal;
+        xpGained = 0;
+      } else {
+        // Base "chronicle" row (or any other credit/reward row)
+        if (moneyVal >= 0) {
+          scenarioGold += moneyVal;
+        } else {
+          currencySpent += Math.abs(moneyVal);
+        }
+      }
+    }
+
+    baseChronicle.fixed.adventureId = matchedTemplate?.adventureId || parsedAdv.adventureId;
+    baseChronicle.fixed.adventureName = matchedTemplate?.adventureName || parsedAdv.adventureName;
+    if (!matchedTemplate) {
+      baseChronicle.fixed.type = parsedAdv.type;
+    }
+
+    const finalXp = baseRec["xp total"] ? (Number(baseRec["xp total"]) - xpOffset) : runningXp + xpGained;
+    const lastRowWithTotal = [...groupRows].reverse().find((r) => r["money total"] !== "" && r["money total"] !== undefined);
+    const finalCurrency = lastRowWithTotal
+      ? Number(lastRowWithTotal["money total"])
+      : Math.round((runningCurrency + scenarioGold + earnedIncome - currencySpent) * 100) / 100;
+
+    const isApplied =
+      markApplied &&
+      groupRows.some((r) => ["yes", "true", "1", "y"].includes((r["applied"] || "").toLowerCase()));
+
+    Object.assign(baseChronicle.reporting, {
+      chronicleNumber,
+      characterLevel: charLevel,
+      startingXp: runningXp,
+      xpGained,
+      finalXp,
+      startingCurrency: runningCurrency,
+      currencyGained: Math.round(scenarioGold * 100) / 100,
+      earnedIncome: Math.round(earnedIncome * 100) / 100,
+      currencySpent: Math.round(currencySpent * 100) / 100,
+      finalCurrency: Math.round(finalCurrency * 100) / 100,
+      downtimeActivities,
+      reputationGained: repGained,
+      notes: purchaseNotes.join("\n"),
+      date: "",
+      applied: isApplied,
+      overrides: {
+        ...baseChronicle.reporting.overrides,
+        chronicleNumber: true,
+        characterLevel: true,
+        xpGained: true,
+        currencyGained: true,
+        reputationGained: true
+      }
+    });
+
+    importedChronicles.push(baseChronicle);
+    runningXp = finalXp;
+    runningCurrency = finalCurrency;
+  }
+
+  await actor.setFlag(MODULE_ID, "chronicles", importedChronicles);
+  return importedChronicles;
+}
+
+/**
+ * Parses PFSTracker's "faction" column (which is typically a JSON string like
+ * '{"Radiant Oath":4,"Envoys Alliance":2}', or fallback "EA: 4") and accumulates
+ * the reputation delta into `repGained`.
+ */
+function parsePfsTrackerFaction(rawFaction, factionNameToCode, repGained) {
+  const str = String(rawFaction || "").trim();
+  if (!str || str === "{}") return;
+
+  const normalizeKey = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+  // 1. Handle JSON object format from PFSTracker: {"Radiant Oath":4,"Envoys Alliance":2}
+  if (str.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(str);
+      if (parsed && typeof parsed === "object") {
+        for (const [rawName, rawAmt] of Object.entries(parsed)) {
+          const amt = Number(rawAmt) || 0;
+          const code = factionNameToCode[normalizeKey(rawName)] || rawName.trim();
+          if (code && amt !== 0) {
+            repGained[code] = (repGained[code] || 0) + amt;
+          }
+        }
+        return;
+      }
+    } catch (err) {
+      console.warn(`${MODULE_ID} | Could not parse PFSTracker faction JSON:`, str, err);
+    }
+  }
+
+  // 2. Fallback for plain delimiter-separated strings ("EA: 4, GA: 2")
+  const parts = str
+    .split(/[,;|]/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  for (const part of parts) {
+    const match = part.match(/^(.+?)\s*[:=]?\s*([+-]?\d+)$/);
+    if (match) {
+      const namePart = match[1].trim();
+      const amt = Number(match[2]) || 0;
+      const code = factionNameToCode[normalizeKey(namePart)] || namePart;
+      if (code && amt !== 0) {
+        repGained[code] = (repGained[code] || 0) + amt;
+      }
+    } else {
+      const code = factionNameToCode[normalizeKey(part)] || part;
+      if (code && !(code in repGained)) {
+        repGained[code] = 0;
+      }
+    }
+  }
+}
+
+/**
+ * Splits a PFSTracker "Adventure" string like "#6-01: Intro: Year of Immortal Influence"
+ * or "Bounty #12: Somewhere Below" into { adventureId, adventureName, type }.
+ */
+function parsePfsTrackerAdventure(raw) {
+  const trimmed = String(raw || "").trim();
+  const colonIdx = trimmed.indexOf(":");
+  let adventureId = "";
+  let adventureName = trimmed || "Imported Adventure";
+
+  if (colonIdx > 0 && colonIdx <= 20) {
+    adventureId = trimmed.slice(0, colonIdx).trim();
+    adventureName = trimmed.slice(colonIdx + 1).trim() || adventureName;
+  }
+
+  const lower = `${adventureId} ${adventureName}`.toLowerCase();
+  let type = "scenario";
+  if (lower.includes("bounty") || /^#?b-?\d+/i.test(adventureId)) type = "bounty";
+  else if (lower.includes("quest") || /^#?q-?\d+/i.test(adventureId)) type = "quest2";
+  else if (lower.includes("one-shot") || lower.includes("oneshot") || /^#?os-?\d+/i.test(adventureId)) type = "oneshot";
+  else if (lower.includes("adventure path") || /^ap\b/i.test(adventureId)) type = "ap";
+
+  return { adventureId, adventureName, type };
+}
+
+/**
+ * Normalizes date strings (YYYY-MM-DD or MM/DD/YYYY) into ISO YYYY-MM-DD format.
+ */
+function normalizeCsvDate(rawDate) {
+  const s = String(rawDate || "").trim();
+  if (!s) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const slash = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (slash) {
+    return `${slash[3]}-${slash[1].padStart(2, "0")}-${slash[2].padStart(2, "0")}`;
+  }
+  const parsed = new Date(s);
+  return Number.isNaN(parsed.getTime()) ? s : parsed.toISOString().split("T")[0];
+}
+
+/**
+ * RFC-4180 compliant CSV parser supporting quoted fields, commas, and newlines.
+ * @param {string} text
+ * @returns {string[][]}
+ */
+function parseCsvRows(text) {
+  const rows = [];
+  let row = [];
+  let cell = "";
+  let inQuotes = false;
+  const cleaned = text.replace(/^\uFEFF/, "");
+
+  for (let i = 0; i < cleaned.length; i++) {
+    const ch = cleaned[i];
+    const next = cleaned[i + 1];
+
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cell += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (ch === "\r" && next === "\n") {
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = "";
+      i++;
+    } else if (ch === "\n" || ch === "\r") {
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = "";
+    } else {
+      cell += ch;
+    }
+  }
+
+  if (cell.length > 0 || row.length > 0) {
+    row.push(cell);
+    rows.push(row);
+  }
+
+  return rows.filter((r) => r.some((c) => c.trim() !== ""));
 }
