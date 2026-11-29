@@ -297,9 +297,15 @@ function activateSocietyTabListeners(societyTab, actor) {
     }
   });
 
-  // 7. Chronicle to Chat
+  // 6. Chronicle to Chat (Mimics native PF2e/SF2e item-to-chat card)
   list.find('[data-action="item-to-chat"]').on("click", async (ev) => {
-  // TODO
+    ev.preventDefault();
+    const chronicleId = ev.currentTarget.closest("[data-chronicle-id]").dataset.chronicleId;
+    const chronicles = actor.getFlag(MODULE_ID, "chronicles") || [];
+    const chronicle = chronicles.find((c) => c.id === chronicleId);
+    if (!chronicle) return;
+
+    await postChronicleToChat(actor, chronicle);
   });
 
   // 7. Drag-and-Drop Adventure Template from Compendium onto Society Tab
@@ -315,7 +321,7 @@ function activateSocietyTabListeners(societyTab, actor) {
 
   dropZone.addEventListener("drop", async (ev) => {
     ev.preventDefault();
-    dropZone.classList.remove("chronicle-list-dragover");
+    dropZone.classList.remove("drag-hover");
 
     let dropData;
     try {
@@ -342,5 +348,106 @@ function activateSocietyTabListeners(societyTab, actor) {
 
     ui.notifications.info(`Added Chronicle #${newChronicle.reporting.chronicleNumber}: ${newChronicle.fixed.adventureName}`);
     new ChronicleSheetApp({ actor, chronicleId: newChronicle.id, editMode: true }).render(true);
+  });
+}
+
+/**
+ * Formats and posts a Chronicle Sheet summary card to Foundry chat,
+ * styled to match native PF2e / SF2e item chat cards.
+ *
+ * @param {Actor} actor
+ * @param {Object} chronicle
+ */
+async function postChronicleToChat(actor, chronicle) {
+  const isSF2e = game.system.id === "sf2e";
+  const sysConfig = isSF2e ? config.sf2e : config.pf2e;
+  const { fixed, reporting } = chronicle;
+
+  const typeLabel = sysConfig.labelByType?.[fixed.type] ?? "Scenario";
+  const titlePrefix = fixed.adventureId ? `${Handlebars.escapeExpression(fixed.adventureId)} — ` : "";
+  const title = `${titlePrefix}${Handlebars.escapeExpression(fixed.adventureName || "Chronicle Sheet")}`;
+
+  // Format summary text with static checkbox glyphs for chat display
+  const checkboxes = Array.isArray(fixed.summaryCheckboxes)
+    ? fixed.summaryCheckboxes
+    : Object.values(fixed.summaryCheckboxes || {});
+  const formattedSummary = Handlebars.escapeExpression(fixed.summaryText || "").replace(
+    /\{\{check:([a-zA-Z0-9_-]+)\}\}/g,
+    (_, cbId) => {
+      const cb = checkboxes.find((c) => c.id === cbId);
+      return cb?.checked ? "☑" : "☐";
+    }
+  );
+
+  // Format reputation string
+  const repEntries = Object.entries(reporting.reputationGained || {});
+  const repSummary = repEntries.length
+    ? repEntries
+        .map(([facId, amt]) => `${sysConfig.factions?.[facId] || facId} ${Number(amt) >= 0 ? `+${amt}` : amt}`)
+        .join(", ")
+    : "";
+
+  // Resolve linked Boons, Items, and Keepsakes as @UUID links so players can click them in chat
+  const boonLinks = (fixed.boons?.compendiumUuids || []).map((uuid) => `@UUID[${uuid}]`);
+  const itemEntries = Array.isArray(fixed.items) ? fixed.items : Object.values(fixed.items || {});
+  const keepsakeEntries = Array.isArray(fixed.keepsakes) ? fixed.keepsakes : Object.values(fixed.keepsakes || {});
+
+  const itemLinks = itemEntries
+    .filter((i) => i?.uuid)
+    .map((i) => `@UUID[${i.uuid}]${i.note ? ` (${Handlebars.escapeExpression(i.note)})` : ""}`);
+  const keepsakeLinks = keepsakeEntries
+    .filter((k) => k?.uuid)
+    .map((k) => `@UUID[${k.uuid}] [Keepsake: Max ${k.maxPurchases ?? 1}]${k.note ? ` (${Handlebars.escapeExpression(k.note)})` : ""}`);
+
+  const rawHtml = `
+    <div class="pf2e chat-card item-card" data-actor-id="${actor.id}" data-chronicle-id="${chronicle.id}">
+      <header class="card-header flexrow">
+        <img src="icons/sundries/documents/document-sealed-brown-red.webp" alt="${title}" width="36" height="36" />
+        <h3>${title}</h3>
+      </header>
+
+      <div class="tags" style="margin: 4px 0;">
+        <span class="tag">Chronicle #${reporting.chronicleNumber}</span>
+        <span class="tag">${typeLabel}</span>
+        <span class="tag">Level ${reporting.characterLevel}</span>
+        ${fixed.isInfinite ? `<span class="tag tag_alt">Infinite</span>` : ""}
+        ${reporting.slowTrack ? `<span class="tag tag_alt">Slow Track</span>` : ""}
+      </div>
+
+      <div class="card-content">
+        <p>
+          <strong>Rewards:</strong> +${reporting.xpGained} XP, +${reporting.currencyGained} ${sysConfig.currencyShort}
+          ${repSummary ? ` | <strong>Reputation:</strong> ${repSummary}` : ""}
+          ${reporting.infamyGained ? ` | <strong>Infamy:</strong> +${reporting.infamyGained}` : ""}
+        </p>
+
+        ${formattedSummary ? `<p style="white-space: pre-wrap;">${formattedSummary}</p>` : ""}
+
+        ${(boonLinks.length || fixed.boons?.customText) ? `
+          <hr />
+          <p><strong>Boons:</strong> ${boonLinks.join(", ")}${boonLinks.length && fixed.boons?.customText ? "<br/>" : ""}${Handlebars.escapeExpression(fixed.boons?.customText || "")}</p>
+        ` : ""}
+
+        ${(itemLinks.length || keepsakeLinks.length) ? `
+          <hr />
+          <p><strong>Unlocked Items & Keepsakes:</strong> ${[...itemLinks, ...keepsakeLinks].join(", ")}</p>
+        ` : ""}
+      </div>
+
+      <footer class="card-footer">
+        ${reporting.date ? `<span>Date: ${Handlebars.escapeExpression(reporting.date)}</span>` : ""}
+        ${reporting.eventName ? `<span>Event: ${Handlebars.escapeExpression(reporting.eventName)}</span>` : ""}
+        ${fixed.chronicleCode ? `<span>Code: ${Handlebars.escapeExpression(fixed.chronicleCode)}</span>` : ""}
+      </footer>
+    </div>
+  `;
+
+  const enrichedContent = await foundry.applications.ux.TextEditor.implementation.enrichHTML(rawHtml, {
+    async: true
+  });
+
+  return ChatMessage.create({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: enrichedContent
   });
 }
