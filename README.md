@@ -68,7 +68,7 @@ A Foundry VTT module for **Pathfinder Second Edition (`pf2e`)** and **Starfinder
 
 ### Manual Installation
 1. In Foundry VTT, navigate to the **Add-on Modules** tab and click **Install Module**.
-2. Paste your release `module.json` manifest URL into the **Manifest URL** field and click **Install**.
+2. Paste `https://github.com/Ikaguia/pfs-sfs-chronicles/releases/latest/download/module.json` into the **Manifest URL** field and click **Install**.
 3. Enable **Society Chronicle Sheet Tracker** inside your world's **Manage Modules** settings.
 
 ---
