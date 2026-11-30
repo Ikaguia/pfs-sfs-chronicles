@@ -22,30 +22,37 @@ A Foundry VTT module for **Pathfinder Second Edition (`pf2e`)** and **Starfinder
 * Seamlessly injects a **Chronicle Sheets** list directly into the **Society (`pfs`)** tab of PF2e and SF2e character sheets.
 * **Chronicle to Chat:** Click any chronicle's `#` badge to post a native-styled chat card displaying rewards, resolved summary checkboxes, unlocked boons/items/keepsakes, and event details.
 * **Drag-and-Drop Support:** Drag pre-built Adventure Templates from the World Journal or the **Society Adventure Chronicles** compendium directly onto a character's Society tab to create a new chronicle prefilled with that adventure's data.
+<img width="759" height="760" alt="image" src="https://github.com/user-attachments/assets/c4fafdaa-5efa-4d3a-884f-5f7480d37042" />
 
 ### 2. Dual-Mode Chronicle Viewer & Editor
 * **Official Sheet View:** Displays a Paizo-inspired Chronicle Sheet layout featuring the Adventure Summary (with clickable inline checkboxes), Boons, Unlocked Items & Keepsakes, Lined Session Notes, Level Payout Table, XP & Gold/Credits math sidebars, and the GM Sign-Off footer.
 * **Edit Mode (Session Reporting & Adventure Template):**
-  * **Session Reporting Tab:** Manages Slow Track toggling, Chronicle #, Character Snapshot, XP & Gold/Credits math, Faction Reputation gains, Infamy, Session Notes, and Event/GM metadata.
+  * **Session Reporting Tab:** Manages Slow Track toggling, Chronicle #, Character Snapshot, XP & Gold/Credits math, Faction Reputation gains, Infamy, Session Notes, and Event/GM metadata. <img width="828" height="932" alt="image" src="https://github.com/user-attachments/assets/775b09da-4f85-4828-9f43-6d00d932b4d9" />
+
   * **Smart Auto-Calculation & Overrides:** Automatically calculates XP, subtier currency payouts, downtime days, and faction reputation based on adventure type and character level. Any field can be manually overridden and reset back to its auto-calculated value with one click.
-  * **Adventure Template Tab:** Configures fixed scenario details, inline summary checkboxes (`{{check:id}}`), level payout tables, downtime days, and drag-and-drop Compendium Boons, Items, and Keepsakes.
+  * **Adventure Template Tab:** Configures fixed scenario details, inline summary checkboxes (`{{check:id}}`), level payout tables, downtime days, and drag-and-drop Compendium Boons, Items, and Keepsakes. <img width="826" height="928" alt="image" src="https://github.com/user-attachments/assets/0a38b380-9a43-4d0a-8b40-b87d389844a0" />
+
 
 ### 3. Downtime Tracking & Built-In Earn Income Roller
 * Tracks total available Downtime Days (automatically halved on Slow Track) and remaining **Downtime Saved**.
 * **Register Downtime:** Log custom downtime activities with notes and days spent.
-* **Earn Income Integration:** Launches a dedicated Earn Income roll dialog prefilled with the character's default task level (`Character Level - 2`, or `Character Level` if the character owns the *Storied Talent* boon) and remaining downtime days (in batches of up to 8 days). Automatically logs the roll outcome, skill, proficiency rank, and earned Gold/Credits into the chronicle's math.
+* **Earn Income Integration:** Launches a dedicated Earn Income roll dialog prefilled with the character's default task level (`Character Level - 2`, or `Character Level` if the character owns the *Storied Talent* boon) and remaining downtime days (in batches of up to 8 days). Automatically logs the roll outcome, skill, proficiency rank, and earned Gold/Credits into the chronicle's math. <img width="809" height="805" alt="image" src="https://github.com/user-attachments/assets/eeb0b158-e44e-4508-b062-3a84e13a84c8" />
+
 
 ### 4. One-Click Apply / Revert & Milestone Popups
 * **Apply / Revert Rewards:** Apply a chronicle's XP, net Gold/Credits (including Earned Income or purchases), Faction Reputation, and Compendium Boons directly to the character sheet—or revert them with out-of-order protection warnings.
-* **Automatic Level Progression:** Updates character level automatically when crossing a 12-XP threshold.
-* **Society Milestone & Boon Unlock Popups:** Detects when a character crosses a Faction Reputation threshold (**Liked** at 20, **Admired** at 60, **Revered** at 120) or completes their **2nd adventure chronicle** (unlocking the free **Wayfinder** boon), separating free boons from AcP-cost boons and offering a one-click **Apply All Free Boons** button.
+* **Automatic Level Progression:** Updates character level automatically when crossing a 12-XP threshold. <img width="410" height="335" alt="image" src="https://github.com/user-attachments/assets/3aed109e-76a3-4aff-b836-0cdac3fb9a4b" />
+
+* **Society Milestone & Boon Unlock Popups:** Detects when a character crosses a Faction Reputation threshold (**Liked** at 20, **Admired** at 60, **Revered** at 120) or completes their **2nd adventure chronicle** (unlocking the free **Wayfinder** boon), separating free boons from AcP-cost boons and offering a one-click **Apply All Free Boons** button. <img width="558" height="369" alt="image" src="https://github.com/user-attachments/assets/86437a9e-c3b9-4019-b4be-184bac2ef244" />
+
 
 ### 5. PFSTracker.net CSV Importer
 * Characters with no recorded chronicles can click **Import PFSTracker CSV** to import their full chronicle history exported from [pfstracker.net](https://pfstracker.net/).
 * Automatically sorts and groups entries by Chronicle #, merges *Earn Income* and *Buy* rows into their parent chronicles, maps faction reputation JSON entries, links matching Compendium Adventure Templates when available, and chains XP and wealth totals.
 
 ### 6. GM Adventure Template Builder
-* GMs can click **Create Society Adventure Template** in the Journal Directory sidebar (or export from any existing Chronicle Sheet) to author reusable Adventure Templates and save them to the World or export them directly into the **Society Adventure Chronicles** compendium pack.
+* GMs can click **Create Society Adventure Template** in the Journal Directory sidebar (or export from any existing Chronicle Sheet) to author reusable Adventure Templates and save them to the World or export them directly into the **Society Adventure Chronicles** compendium pack. <img width="1047" height="880" alt="image" src="https://github.com/user-attachments/assets/358e48b7-4f18-4c43-afb1-8c9d29104a20" />
+
 
 ### 7. Safe to plug in and out
 * Characters with chronicles applied can be exported and used in servers without this module. As all of the data is saved in character flags, no data is lost, when the module is not enabled, the chronicles are simply not shown.
@@ -57,7 +64,7 @@ A Foundry VTT module for **Pathfinder Second Edition (`pf2e`)** and **Starfinder
 * **Foundry VTT:** Version 14+
 * **Supported Game Systems:**
   * `pf2e` (Pathfinder Second Edition `8.7.0+`)
-  * `sf2e` (Starfinder Second Edition `1.7.0+`)
+  * `sf2e` (Starfinder Second Edition `1.7.0+`) - needs testing
 
 ### Manual Installation
 1. In Foundry VTT, navigate to the **Add-on Modules** tab and click **Install Module**.
