@@ -6,6 +6,7 @@
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 import { TemplateBuilderApp } from "./TemplateBuilderApp.js";
 import { SocietyEarnIncomeDialog } from "./EarnIncomeDialog.js";
+import { exportChronicleAsAdventureTemplate } from "./main.js";
 import { config } from "./Config.js";
 import { objectMap, clamp } from "./Utils.js";
 
@@ -705,12 +706,12 @@ export class ChronicleSheetApp extends HandlebarsApplicationMixin(ApplicationV2)
     doc?.sheet?.render(true);
   }
 
-  static #onExportAsTemplate(event, target) {
+  static async #onExportAsTemplate(event, target) {
     const chronicles = this.actor.getFlag("pfs-sfs-chronicles", "chronicles") || [];
     const current = chronicles.find((c) => c.id === this.chronicleId);
     if (!current) return;
 
-    new TemplateBuilderApp({ initialFixedData: current.fixed }).render(true);
+    await exportChronicleAsAdventureTemplate(current);
   }
 
   /**

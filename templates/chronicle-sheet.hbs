@@ -20,6 +20,9 @@
         </a>
       {{/if}}
       {{#if canEdit}}
+        <button type="button" data-action="exportAsTemplate" class="store-link-btn" title="Save Fixed Adventure Data as Journal Entry or Compendium Template">
+          <i class="fa-solid fa-file-export"></i> Save Template
+        </button>
         <button type="button" data-action="toggleMode" class="mode-toggle-btn">
           {{#if editMode}}
             <i class="fa-solid fa-file-invoice"></i> Switch to Sheet View

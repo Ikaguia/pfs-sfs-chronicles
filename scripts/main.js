@@ -481,6 +481,124 @@ async function postChronicleToChat(actor, chronicle) {
 }
 
 /**
+ * Strips all session reporting info from a Chronicle, resets summary checkboxes & keepsake
+ * purchase counts, and prompts the user to save the clean Fixed Adventure Template to a
+ * World Journal Entry, the Adventure Chronicles Compendium, or open it in TemplateBuilderApp.
+ *
+ * @param {Object} chronicle
+ */
+export async function exportChronicleAsAdventureTemplate(chronicle) {
+  const fixedData = foundry.utils.deepClone(chronicle.fixed || {});
+
+  // Normalize & strip reporting state from summary checkboxes and keepsakes
+  if (fixedData.summaryCheckboxes) {
+    const boxes = Array.isArray(fixedData.summaryCheckboxes)
+      ? fixedData.summaryCheckboxes
+      : Object.values(fixedData.summaryCheckboxes);
+    fixedData.summaryCheckboxes = boxes.map((cb) => ({
+      id: cb.id,
+      label: cb.label || "",
+      checked: false
+    }));
+  }
+
+  if (fixedData.keepsakes) {
+    const keepsakes = Array.isArray(fixedData.keepsakes)
+      ? fixedData.keepsakes
+      : Object.values(fixedData.keepsakes);
+    fixedData.keepsakes = keepsakes.map((ks) => ({
+      ...ks,
+      purchasedCount: 0
+    }));
+  }
+
+  const title = `${fixedData.adventureId || ""} - ${fixedData.adventureName || "Adventure Template"}`.replace(/^\s*-\s*/, "").trim();
+  const buildJournalPayload = () => ({
+    name: title,
+    flags: {
+      [MODULE_ID]: {
+        templateData: foundry.utils.deepClone(fixedData)
+      }
+    },
+    pages: [
+      {
+        name: "Adventure Overview",
+        type: "text",
+        text: {
+          content: `
+            <p><strong>Type:</strong> ${(fixedData.type || "scenario").toUpperCase()} | <strong>Level Range:</strong> ${Handlebars.escapeExpression(fixedData.levelRange || "Any")}</p>
+            <p>${Handlebars.escapeExpression(fixedData.summaryText || "")}</p>
+            <hr/>
+            <p><em>Drag this Journal Entry onto a character's Society Tab to add this Chronicle Sheet.</em></p>
+          `,
+          format: 1
+        }
+      }
+    ]
+  });
+
+  const pack = game.packs.get(`${MODULE_ID}.adventure-chronicles`);
+  const canExportCompendium = game.user.isGM && pack && !pack.locked;
+
+  const buttons = [
+    {
+      action: "journal",
+      label: "Save to World Journals",
+      icon: "fa-solid fa-floppy-disk",
+      default: true,
+      callback: async () => {
+        const created = await JournalEntry.create(buildJournalPayload());
+        ui.notifications.info(`Created Adventure Template Journal: ${created.name}`);
+      }
+    }
+  ];
+
+  if (game.user.isGM) {
+    buttons.push({
+      action: "compendium",
+      label: "Export to Compendium",
+      icon: "fa-solid fa-box-archive",
+      callback: async () => {
+        if (!pack) {
+          ui.notifications.error("Module Compendium 'adventure-chronicles' not found.");
+          return;
+        }
+        if (pack.locked) {
+          ui.notifications.warn("The Society Adventure Chronicles compendium is locked. Unlock it first to export.");
+          return;
+        }
+        const created = await JournalEntry.create(buildJournalPayload(), { pack: pack.collection });
+        ui.notifications.info(`Exported "${created.name}" to ${pack.metadata.label}!`);
+      }
+    });
+  }
+
+  buttons.push({
+    action: "builder",
+    label: "Open in Template Builder",
+    icon: "fa-solid fa-wand-magic-sparkles",
+    callback: () => {
+      new TemplateBuilderApp({ initialFixedData: fixedData }).render(true);
+    }
+  });
+
+  await foundry.applications.api.DialogV2.wait({
+    window: {
+      title: "Save Adventure Template",
+      icon: "fa-solid fa-file-export"
+    },
+    content: `
+      <p>Save <strong>${Handlebars.escapeExpression(title)}</strong> as a reusable Adventure Template?</p>
+      <p style="font-size: 0.85em; color: #555; margin-bottom: 0;">
+        All session reporting data (XP, currency, reputation gains, notes, and checked summary boxes) will be stripped so only the fixed adventure fields are saved.${game.user.isGM && !canExportCompendium ? "<br/><em>Note: Unlock the Society Adventure Chronicles compendium first if exporting directly to the compendium.</em>" : ""}
+      </p>
+    `,
+    buttons,
+    rejectClose: false
+  });
+}
+
+/**
  * Applies or reverts a Chronicle Sheet's XP, Currency, Faction Reputation,
  * and Compendium Boons on the Actor, with confirmation dialogs.
  *
@@ -1318,6 +1436,9 @@ function parsePfsTrackerAdventure(raw) {
     adventureId = trimmed.slice(0, colonIdx).trim();
     adventureName = trimmed.slice(colonIdx + 1).trim() || adventureName;
   }
+
+  if (adventureId.startsWith("PFS2 ")) adventureId = adventureId.substring(5);
+  if (adventureName.startsWith("Pathfinder Society ")) adventureName = adventureName.substring(19);
 
   const lower = `${adventureId} ${adventureName}`.toLowerCase();
   let type = "scenario";
