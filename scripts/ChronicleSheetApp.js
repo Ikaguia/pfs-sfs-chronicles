@@ -74,6 +74,8 @@ export class ChronicleSheetApp extends HandlebarsApplicationMixin(ApplicationV2)
       rollEarnIncome: ChronicleSheetApp.#onRollEarnIncome,
       addSummaryCheckbox: ChronicleSheetApp.#onAddSummaryCheckbox,
       removeSummaryCheckbox: ChronicleSheetApp.#onRemoveSummaryCheckbox,
+      copyCheckboxTag: ChronicleSheetApp.#onCopyCheckboxTag,
+      autoDetectCheckboxes: ChronicleSheetApp.#onAutoDetectCheckboxes,
       openItemSheet: ChronicleSheetApp.#onOpenItemSheet,
       exportAsTemplate: ChronicleSheetApp.#onExportAsTemplate
     }
@@ -942,4 +944,119 @@ export class ChronicleSheetApp extends HandlebarsApplicationMixin(ApplicationV2)
       if (removed) c.fixed.summaryText = c.fixed.summaryText.replace(`{{check:${removed.id}}}`, "");
     });
   }
+
+  static async #onCopyCheckboxTag(event, target) {
+    const tag = target.dataset.tag;
+    if (!tag) return;
+    await game.clipboard.copyPlainText(tag);
+    ui.notifications.info(`Copied ${tag} to clipboard.`);
+  }
+
+  static async #onAutoDetectCheckboxes(event, target) {
+    const textarea = this.element.querySelector('textarea[name="fixed.summaryText"]');
+    const currentText = textarea ? textarea.value : "";
+    const parsed = parseSummaryCheckboxesFromText(currentText);
+
+    if (!parsed.detected.length) {
+      ui.notifications.warn("No checkbox symbols (such as □, ☐, or []) were found in the summary text.");
+      return;
+    }
+
+    const previewListHtml = parsed.detected
+      .map(
+        (cb, i) => `
+          <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+            <code style="flex-shrink: 0;">&#123;&#123;check:${cb.id}&#125;&#125;</code>
+            <input type="text" name="label_${i}" value="${Handlebars.escapeExpression(cb.label)}" style="flex: 1;" />
+          </div>
+        `
+      )
+      .join("");
+
+    const previewTextHtml = Handlebars.escapeExpression(parsed.updatedText).replace(
+      /\{\{check:([a-zA-Z0-9_-]+)\}\}/g,
+      `<strong style="color: #5e0000;">[☑]</strong>`
+    );
+
+    const confirmed = await foundry.applications.api.DialogV2.wait({
+      window: {
+        title: `Auto-Detected ${parsed.detected.length} Checkbox(es)`,
+        icon: "fa-solid fa-wand-magic-sparkles"
+      },
+      position: { width: 580 },
+      content: `
+        <p style="margin-top: 0;">Review the detected checkboxes and adjust any labels before applying:</p>
+        <div style="max-height: 220px; overflow-y: auto; padding: 8px; background: rgba(0,0,0,0.04); border-radius: 4px; margin-bottom: 10px;">
+          ${previewListHtml}
+        </div>
+        <label style="font-weight: 700; display: block; margin-bottom: 4px;">Summary Text Preview:</label>
+        <div style="max-height: 150px; overflow-y: auto; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 0.9em; line-height: 1.4; white-space: pre-wrap;">${previewTextHtml}</div>
+      `,
+      buttons: [
+        {
+          action: "apply",
+          label: "Confirm & Apply",
+          icon: "fa-solid fa-check",
+          default: true,
+          callback: (_ev, button) => {
+            return parsed.detected.map((cb, i) => ({
+              ...cb,
+              label: button.form.elements[`label_${i}`]?.value?.trim() || cb.label
+            }));
+          }
+        },
+        {
+          action: "revert",
+          label: "Cancel / Revert",
+          icon: "fa-solid fa-rotate-left",
+          callback: () => null
+        }
+      ],
+      rejectClose: false
+    });
+
+    if (!confirmed) return;
+
+    await this._updateChronicle((c) => {
+      const existing = Array.isArray(c.fixed.summaryCheckboxes)
+        ? c.fixed.summaryCheckboxes
+        : Object.values(c.fixed.summaryCheckboxes || {});
+      c.fixed.summaryText = parsed.updatedText;
+      c.fixed.summaryCheckboxes = [...existing, ...confirmed];
+    });
+  }
+}
+
+/**
+ * Scans raw summary text for checkbox symbols (□, ☐, ☑, ■, [], [ ], [x], [X]),
+ * replaces them with {{check:id}} tokens, and infers each checkbox's label
+ * from the text immediately following it up to the next punctuation, conjunction, or glyph.
+ */
+export function parseSummaryCheckboxesFromText(rawText) {
+  const glyphRegex = /(?:[□☐☑■▪▫]|\[[ xX✓✔]?\])/g;
+  const detected = [];
+  let updatedText = "";
+  let lastIndex = 0;
+  let match;
+
+  while ((match = glyphRegex.exec(rawText)) !== null) {
+    const id = `cb_${foundry.utils.randomID(4)}`;
+    const preChecked = /[\[☑✓✔xX]/.test(match[0]) && !/^\[\s*\]$/.test(match[0]);
+
+    // Extract text after the glyph up to the next punctuation, glyph, or conjunction
+    const afterText = rawText.slice(match.index + match[0].length);
+    const segmentMatch = afterText.match(
+      /^\s*([\s\S]*?)(?=[.,;:!?()[\]{}"“”'’\n\r□☐☑■▪▫]|\s+(?:and\/or|and|or)\b|$)/i
+    );
+    let label = (segmentMatch?.[1] || "").replace(/\s+/g, " ").trim();
+    if (!label) label = `Condition ${detected.length + 1}`;
+    else label = label.charAt(0).toUpperCase() + label.slice(1);
+
+    detected.push({ id, label, checked: preChecked });
+    updatedText += rawText.slice(lastIndex, match.index) + `{{check:${id}}}`;
+    lastIndex = match.index + match[0].length;
+  }
+
+  updatedText += rawText.slice(lastIndex);
+  return { updatedText, detected };
 }

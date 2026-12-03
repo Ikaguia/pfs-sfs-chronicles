@@ -6,6 +6,7 @@
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const MODULE_ID = "pfs-sfs-chronicles";
 import { config } from "./Config.js";
+import { parseSummaryCheckboxesFromText } from "./ChronicleSheetApp.js";
 
 export class TemplateBuilderApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /**
@@ -45,6 +46,8 @@ export class TemplateBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
       exportToCompendium: TemplateBuilderApp.#onExportToCompendium,
       addSummaryCheckbox: TemplateBuilderApp.#onAddSummaryCheckbox,
       removeSummaryCheckbox: TemplateBuilderApp.#onRemoveSummaryCheckbox,
+      copyCheckboxTag: TemplateBuilderApp.#onCopyCheckboxTag,
+      autoDetectCheckboxes: TemplateBuilderApp.#onAutoDetectCheckboxes,
       addFaction: TemplateBuilderApp.#onAddFaction,
       removeFaction: TemplateBuilderApp.#onRemoveFaction,
       removeBoon: TemplateBuilderApp.#onRemoveBoon,
@@ -424,6 +427,86 @@ export class TemplateBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
     if (removed) {
       this.fixedData.summaryText = this.fixedData.summaryText.replace(`{{check:${removed.id}}}`, "");
     }
+    this.render();
+  }
+
+  static async #onCopyCheckboxTag(event, target) {
+    const tag = target.dataset.tag;
+    if (!tag) return;
+    await game.clipboard.copyPlainText(tag);
+    ui.notifications.info(`Copied ${tag} to clipboard.`);
+  }
+
+  static async #onAutoDetectCheckboxes(event, target) {
+    const textarea = this.element.querySelector('textarea[name="fixed.summaryText"]');
+    const currentText = textarea ? textarea.value : this.fixedData.summaryText || "";
+    const parsed = parseSummaryCheckboxesFromText(currentText);
+
+    if (!parsed.detected.length) {
+      ui.notifications.warn("No checkbox symbols (such as □, ☐, or []) were found in the summary text.");
+      return;
+    }
+
+    const previewListHtml = parsed.detected
+      .map(
+        (cb, i) => `
+          <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+            <code style="flex-shrink: 0;">&#123;&#123;check:${cb.id}&#125;&#125;</code>
+            <input type="text" name="label_${i}" value="${Handlebars.escapeExpression(cb.label)}" style="flex: 1;" />
+          </div>
+        `
+      )
+      .join("");
+
+    const previewTextHtml = Handlebars.escapeExpression(parsed.updatedText).replace(
+      /\{\{check:([a-zA-Z0-9_-]+)\}\}/g,
+      `<strong style="color: #5e0000;">[☑]</strong>`
+    );
+
+    const confirmed = await foundry.applications.api.DialogV2.wait({
+      window: {
+        title: `Auto-Detected ${parsed.detected.length} Checkbox(es)`,
+        icon: "fa-solid fa-wand-magic-sparkles"
+      },
+      position: { width: 580 },
+      content: `
+        <p style="margin-top: 0;">Review the detected checkboxes and adjust any labels before applying:</p>
+        <div style="max-height: 220px; overflow-y: auto; padding: 8px; background: rgba(0,0,0,0.04); border-radius: 4px; margin-bottom: 10px;">
+          ${previewListHtml}
+        </div>
+        <label style="font-weight: 700; display: block; margin-bottom: 4px;">Summary Text Preview:</label>
+        <div style="max-height: 150px; overflow-y: auto; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 0.9em; line-height: 1.4; white-space: pre-wrap;">${previewTextHtml}</div>
+      `,
+      buttons: [
+        {
+          action: "apply",
+          label: "Confirm & Apply",
+          icon: "fa-solid fa-check",
+          default: true,
+          callback: (_ev, button) => {
+            return parsed.detected.map((cb, i) => ({
+              ...cb,
+              label: button.form.elements[`label_${i}`]?.value?.trim() || cb.label
+            }));
+          }
+        },
+        {
+          action: "revert",
+          label: "Cancel / Revert",
+          icon: "fa-solid fa-rotate-left",
+          callback: () => null
+        }
+      ],
+      rejectClose: false
+    });
+
+    if (!confirmed) return;
+
+    const existing = Array.isArray(this.fixedData.summaryCheckboxes)
+      ? this.fixedData.summaryCheckboxes
+      : Object.values(this.fixedData.summaryCheckboxes || {});
+    this.fixedData.summaryText = parsed.updatedText;
+    this.fixedData.summaryCheckboxes = [...existing, ...confirmed];
     this.render();
   }
 

@@ -327,12 +327,19 @@
 
           <div class="sub-list-header">
             <span>Defined Checkboxes</span>
-            <button type="button" data-action="addSummaryCheckbox" class="mini-btn"><i class="fa-solid fa-plus"></i> Add Checkbox</button>
+            <div style="display: inline-flex; gap: 6px;">
+              <button type="button" data-action="autoDetectCheckboxes" class="mini-btn" title="Scan summary text for □ or [] glyphs and convert them into checkboxes">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Detect
+              </button>
+              <button type="button" data-action="addSummaryCheckbox" class="mini-btn"><i class="fa-solid fa-plus"></i> Add Checkbox</button>
+            </div>
           </div>
           {{#each chronicle.fixed.summaryCheckboxes as |cb idx|}}
             <div class="inline-row">
               <input type="hidden" name="fixed.summaryCheckboxes.{{idx}}.id" value="{{cb.id}}" />
-              <code>&#123;&#123;check:{{cb.id}}&#125;&#125;</code>
+              <button type="button" data-action="copyCheckboxTag" data-tag="&#123;&#123;check:{{cb.id}}&#125;&#125;" class="mini-btn" title="Click to copy &#123;&#123;check:{{cb.id}}&#125;&#125; to clipboard" style="font-family: monospace; flex-shrink: 0;">
+                <i class="fa-regular fa-copy"></i> &#123;&#123;check:{{cb.id}}&#125;&#125;
+              </button>
               <input type="text" name="fixed.summaryCheckboxes.{{idx}}.label" value="{{cb.label}}" placeholder="Description" />
               <button type="button" data-action="removeSummaryCheckbox" data-index="{{idx}}" class="icon-danger"><i class="fa-solid fa-trash"></i></button>
             </div>
