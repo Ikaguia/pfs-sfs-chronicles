@@ -10,7 +10,7 @@
 
 # FoundryVTT Module
 
-# Society Chronicle Sheet Tracker (`pfs-sfs-chronicles`)
+# Society Chronicle Sheet Tracker ([`pfs-sfs-chronicles`](https://foundryvtt.com/packages/pfs-sfs-chronicles))
 
 A Foundry VTT module for **Pathfinder Second Edition (`pf2e`)** and **Starfinder Second Edition (`sf2e`)** that integrates Organized Play Chronicle Sheets directly into the character sheet's **Society** tab. Track scenarios, quests, bounties, one-shots, and Adventure Paths with authentic Paizo-styled sheet views, automatic reward calculations, downtime & Earn Income logging, milestone boon notifications, and **pfstracker.net** CSV imports.
 
