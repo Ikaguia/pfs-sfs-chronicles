@@ -262,9 +262,19 @@ export class TemplateBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
    */
   _buildJournalPayload() {
     const title = `${this.fixedData.adventureId} - ${this.fixedData.adventureName}`.trim();
+    const checkboxes = Array.isArray(this.fixedData.summaryCheckboxes)
+      ? this.fixedData.summaryCheckboxes
+      : Object.values(this.fixedData.summaryCheckboxes || {});
+    const formattedSummary = Handlebars.escapeExpression(this.fixedData.summaryText || "").replace(
+      /\{\{check:([a-zA-Z0-9_-]+)\}\}/g,
+      (_, cbId) => {
+        const cb = checkboxes.find((c) => c.id === cbId);
+        return cb?.checked ? "☑" : "☐";
+      }
+    );
     const htmlSummary = `
       <p><strong>Type:</strong> ${this.fixedData.type.toUpperCase()} | <strong>Level Range:</strong> ${this.fixedData.levelRange || "Any"}</p>
-      <p>${Handlebars.escapeExpression(this.fixedData.summaryText || "")}</p>
+      <p>${formattedSummary}</p>
       <hr/>
       <p><em>Drag this Journal Entry onto a character's Society Tab to add this Chronicle Sheet.</em></p>
     `;
@@ -394,6 +404,10 @@ export class TemplateBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
         name: payload.name,
         [`flags.${MODULE_ID}.templateData`]: payload.flags[MODULE_ID].templateData
       });
+      const overviewPage = this.journalEntry.pages.find((p) => p.name === "Adventure Overview");
+      if (overviewPage) {
+        await overviewPage.update({ "text.content": payload.pages[0].text.content });
+      }
       ui.notifications.info(`Updated Adventure Template: ${payload.name}`);
     } else {
       this.journalEntry = await JournalEntry.create(payload);

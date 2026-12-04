@@ -513,6 +513,13 @@ export async function exportChronicleAsAdventureTemplate(chronicle) {
   }
 
   const title = `${fixedData.adventureId || ""} - ${fixedData.adventureName || "Adventure Template"}`.replace(/^\s*-\s*/, "").trim();
+  const formattedSummary = Handlebars.escapeExpression(fixedData.summaryText || "").replace(
+    /\{\{check:([a-zA-Z0-9_-]+)\}\}/g,
+    (_, cbId) => {
+      const cb = (fixedData.summaryCheckboxes || []).find((c) => c.id === cbId);
+      return cb?.checked ? "☑" : "☐";
+    }
+  );
   const buildJournalPayload = () => ({
     name: title,
     flags: {
@@ -527,7 +534,7 @@ export async function exportChronicleAsAdventureTemplate(chronicle) {
         text: {
           content: `
             <p><strong>Type:</strong> ${(fixedData.type || "scenario").toUpperCase()} | <strong>Level Range:</strong> ${Handlebars.escapeExpression(fixedData.levelRange || "Any")}</p>
-            <p>${Handlebars.escapeExpression(fixedData.summaryText || "")}</p>
+            <p>${formattedSummary}</p>
             <hr/>
             <p><em>Drag this Journal Entry onto a character's Society Tab to add this Chronicle Sheet.</em></p>
           `,
