@@ -91,4 +91,21 @@ This module was made with help from generative AI (namely Gemini). I am a softwa
 
 ## Changelog
 
-Initial Release.
+
+### [0.1.0]
+
+- Initial Release.
+
+### [0.1.1]
+
+- Added many PFS2 chronicles to the compendium.
+- Clicking on a checkbox tag will copy it to the clipboard.
+- Added autorecognize button to adventure summary, to automatically replace checkbox symbols for the tags, and populate the labels.
+
+### [0.1.2]
+
+- Added "Browse" buttons to open the appropriate compendiums.
+- Slight UI Restructuring.
+- Checkboxes on JournalEntry preview will use checkbox symbols instead of the tags.
+- SFS2 minimum version fixed.
+- Removed all mentions of Factions on SFS2, as well as the Wayfinder / Faction boon notifications.
