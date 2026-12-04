@@ -191,6 +191,9 @@ config.pf2e = {
 			"VW": "Verdant Wheel",
 			"VS": "Vigilant Seal"
 		},
+		societyName: "Pathfinder Society",
+		societyShort: "PFS",
+		societyShort2: "PFS2",
 	}
 };
 config.sf2e = {
@@ -205,6 +208,9 @@ config.sf2e = {
 		currencyShort: "Credits",
 		currencyScale: 10,
 		factions: {},
+		societyName: "Starfinder Society",
+		societyShort: "SFS",
+		societyShort2: "SFS2",
 	}
 };
 

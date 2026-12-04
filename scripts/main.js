@@ -668,8 +668,8 @@ async function toggleApplyChronicle(actor, chronicleId) {
           ${levelChangeLine}
           <li><strong>XP:</strong> +${xpDelta} XP</li>
           <li><strong>Net ${sysConfig.currencyShort}:</strong> ${netCurrencyDelta >= 0 ? `+${netCurrencyDelta}` : netCurrencyDelta} ${sysConfig.currencyShort}</li>
-          <li><strong>Reputation:</strong> ${repSummary}</li>
-          <li><strong>Compendium Boons:</strong> ${boonUuids.length}</li>
+          ` + (isSF2e ? `` : `<li><strong>Reputation:</strong> ${repSummary}</li>
+          `) + `<li><strong>Compendium Boons:</strong> ${boonUuids.length}</li>
         </ul>
       `,
       rejectClose: false
@@ -704,8 +704,8 @@ async function toggleApplyChronicle(actor, chronicleId) {
         <ul>
           <li><strong>XP:</strong> ${-xpDelta} XP</li>
           <li><strong>Net ${sysConfig.currencyShort}:</strong> ${-netCurrencyDelta >= 0 ? `+${-netCurrencyDelta}` : -netCurrencyDelta} ${sysConfig.currencyShort}</li>
-          <li><strong>Reputation:</strong> ${repEntries.length ? repEntries.map(([fac, amt]) => `${sysConfig.factions?.[fac] || fac} ${-Number(amt) >= 0 ? `+${-Number(amt)}` : -Number(amt)}`).join(", ") : "None"}</li>
-          <li><strong>Compendium Boons Removed:</strong> ${(reporting.appliedItems || []).length}</li>
+          ` + (isSF2e ? `` : `<li><strong>Reputation:</strong> ${repEntries.length ? repEntries.map(([fac, amt]) => `${sysConfig.factions?.[fac] || fac} ${-Number(amt) >= 0 ? `+${-Number(amt)}` : -Number(amt)}`).join(", ") : "None"}</li>
+          `) + `<li><strong>Compendium Boons Removed:</strong> ${(reporting.appliedItems || []).length}</li>
         </ul>
       `,
       rejectClose: false
@@ -799,8 +799,12 @@ async function applyChronicleRewardsToActor(actor, chronicle, direction) {
     direction;
 
   if (netCurrency !== 0) {
-    if (isSF2e && actor.system?.currency?.credits !== undefined) {
-      updates["system.currency.credits"] = Math.max(0, (Number(actor.system.currency.credits) || 0) + netCurrency);
+    if (isSF2e && actor.inventory) {
+      if (netCurrency > 0 && typeof actor.inventory.addCoins === "function") {
+        await actor.inventory.addCoins(netCurrency);
+      } else if (netCurrency < 0 && typeof actor.inventory.removeCoins === "function") {
+        await actor.inventory.removeCoins(netCurrency);
+      }
     } else if (actor.inventory) {
       const CoinsCls = game.pf2e?.coins?.Coins ?? actor.inventory.coins?.constructor;
       if (netCurrency > 0 && typeof actor.inventory.addCoins === "function") {
@@ -856,8 +860,8 @@ async function applyChronicleRewardsToActor(actor, chronicle, direction) {
  * applied adventure chronicle (Wayfinder boon eligibility).
  */
 async function showChronicleMilestonesPopup(actor, appliedChronicle, allChronicles) {
-  const isSF2e = game.system.id === "sf2e";
-  const sysConfig = isSF2e ? config.sf2e : config.pf2e;
+  if (game.system.id === "sf2e") return;
+  const sysConfig = config.pf2e;
   const tiers = sysConfig.reputationTiers || [];
   const factionBoons = sysConfig.boons?.factionBoons || sysConfig.factionBoons || {};
   const wayfinderBoon = sysConfig.boons?.wayfinder || sysConfig.wayfinderBoon;
@@ -1438,6 +1442,9 @@ function parsePfsTrackerFaction(rawFaction, factionNameToCode, repGained) {
  * or "Bounty #12: Somewhere Below" into { adventureId, adventureName, type }.
  */
 function parsePfsTrackerAdventure(raw) {
+  const isSF2e = game.system.id === "sf2e";
+  const sysConfig = isSF2e ? config.sf2e : config.pf2e;
+
   const trimmed = String(raw || "").trim();
   const colonIdx = trimmed.indexOf(":");
   let adventureId = "";
@@ -1448,8 +1455,8 @@ function parsePfsTrackerAdventure(raw) {
     adventureName = trimmed.slice(colonIdx + 1).trim() || adventureName;
   }
 
-  if (adventureId.startsWith("PFS2 ")) adventureId = adventureId.substring(5);
-  if (adventureName.startsWith("Pathfinder Society ")) adventureName = adventureName.substring(19);
+  if (adventureId.startsWith(sysConfig.societyShort2 + " ")) adventureId = adventureId.substring(sysConfig.societyShort2.length + 1);
+  if (adventureName.startsWith(sysConfig.societyName +  " ")) adventureName = adventureName.substring(sysConfig.societyName.length + 1);
 
   const lower = `${adventureId} ${adventureName}`.toLowerCase();
   let type = "scenario";

@@ -17,7 +17,7 @@
   "relationships": {
     "systems": [
       { "id": "pf2e", "type": "system", "compatibility": { "minimum": "8.7.0" } },
-      { "id": "sf2e", "type": "system", "compatibility": { "minimum": "2.5.0" } }
+      { "id": "sf2e", "type": "system", "compatibility": { "minimum": "1.7.0" } }
     ]
   },
   "esmodules": ["scripts/main.js"],

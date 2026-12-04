@@ -211,18 +211,22 @@
         </fieldset>
 
         <fieldset class="chronicle-fieldset">
-          <legend>Reputation, Infamy & Notes</legend>
-          <div class="sub-list-header" style="margin-top: 0; padding-top: 0; border-top: none;">
-            <span>Reputation Gained by Faction {{> overrideBtn field="reputationGained" overridden=chronicle.reporting.overrides.reputationGained}}</span>
-            <button type="button" data-action="addReportedFaction" class="mini-btn"><i class="fa-solid fa-plus"></i> Add Faction</button>
-          </div>
-          {{#each chronicle.reporting.reputationGained as |amount facId|}}
-            <div class="inline-row">
-              <span style="flex: 1; font-weight: 600;">{{lookup ../societyFactions facId}}</span>
-              <input type="number" name="reporting.reputationGained.{{facId}}" value="{{amount}}" style="width: 80px; flex-shrink: 0;" />
-              <button type="button" data-action="removeReportedFaction" data-faction="{{facId}}" class="icon-danger"><i class="fa-solid fa-trash"></i></button>
+          {{#if isSF2e}}
+            <legend>Infamy & Notes</legend>
+          {{else}}
+            <legend>Reputation, Infamy & Notes</legend>
+            <div class="sub-list-header" style="margin-top: 0; padding-top: 0; border-top: none;">
+              <span>Reputation Gained by Faction {{> overrideBtn field="reputationGained" overridden=chronicle.reporting.overrides.reputationGained}}</span>
+              <button type="button" data-action="addReportedFaction" class="mini-btn"><i class="fa-solid fa-plus"></i> Add Faction</button>
             </div>
-          {{/each}}
+            {{#each chronicle.reporting.reputationGained as |amount facId|}}
+              <div class="inline-row">
+                <span style="flex: 1; font-weight: 600;">{{lookup ../societyFactions facId}}</span>
+                <input type="number" name="reporting.reputationGained.{{facId}}" value="{{amount}}" style="width: 80px; flex-shrink: 0;" />
+                <button type="button" data-action="removeReportedFaction" data-faction="{{facId}}" class="icon-danger"><i class="fa-solid fa-trash"></i></button>
+              </div>
+            {{/each}}
+          {{/if}}
 
           <div class="form-row" style="margin-top: 8px;">
             <label>Infamy Gained</label>
@@ -362,24 +366,28 @@
         </fieldset>
 
         <fieldset class="chronicle-fieldset">
-          <legend>Reputation & Downtime</legend>
-          <div class="form-row">
-            <label>Main Faction Reputation Gain</label>
-            <input type="number" name="fixed.reputation.mainFactionGain" value="{{chronicle.fixed.reputation.mainFactionGain}}" placeholder="{{mainFactionRepPlaceholder}}" />
-          </div>
-          <div class="sub-list-header" style="display: flex; justify-content: space-between; align-items: center;">
-            <span>Additional Faction Gains</span>
-            <button type="button" data-action="addFaction" class="mini-btn" style="margin-left: auto;"><i class="fa-solid fa-plus"></i> Add Faction</button>
-          </div>
-          {{#each chronicle.fixed.reputation.additionalFactions as |fac idx|}}
-            <div class="inline-row">
-              <select name="fixed.reputation.additionalFactions.{{idx}}.name">
-                {{selectOptions ../societyFactions selected=fac.name}}
-              </select>
-              <input type="number" name="fixed.reputation.additionalFactions.{{idx}}.amount" value="{{fac.amount}}" style="width: 75px; flex-shrink: 0;" />
-              <button type="button" data-action="removeFaction" data-index="{{idx}}" class="icon-danger"><i class="fa-solid fa-trash"></i></button>
+          {{#if isSF2e}}
+            <legend>Downtime</legend>
+          {{else}}
+            <legend>Reputation & Downtime</legend>
+            <div class="form-row">
+              <label>Main Faction Reputation Gain</label>
+              <input type="number" name="fixed.reputation.mainFactionGain" value="{{chronicle.fixed.reputation.mainFactionGain}}" placeholder="{{mainFactionRepPlaceholder}}" />
             </div>
-          {{/each}}
+            <div class="sub-list-header" style="display: flex; justify-content: space-between; align-items: center;">
+              <span>Additional Faction Gains</span>
+              <button type="button" data-action="addFaction" class="mini-btn" style="margin-left: auto;"><i class="fa-solid fa-plus"></i> Add Faction</button>
+            </div>
+            {{#each chronicle.fixed.reputation.additionalFactions as |fac idx|}}
+              <div class="inline-row">
+                <select name="fixed.reputation.additionalFactions.{{idx}}.name">
+                  {{selectOptions ../societyFactions selected=fac.name}}
+                </select>
+                <input type="number" name="fixed.reputation.additionalFactions.{{idx}}.amount" value="{{fac.amount}}" style="width: 75px; flex-shrink: 0;" />
+                <button type="button" data-action="removeFaction" data-index="{{idx}}" class="icon-danger"><i class="fa-solid fa-trash"></i></button>
+              </div>
+            {{/each}}
+          {{/if}}
 
           <div class="form-row">
             <label>Downtime Days Gained</label>
@@ -572,12 +580,19 @@
 
           <!-- Reputation / Infamy -->
           <div class="paper-block">
-            <div class="block-bar">Reputation / Infamy &amp; Downtime</div>
+            {{#if isSF2e}}
+              <div class="block-bar">Infamy &amp; Downtime</div>
+            {{else}}
+              <div class="block-bar">Reputation / Infamy &amp; Downtime</div>
+            {{/if}}
             <div class="block-content rep-body">
               <span><strong>Downtime:</strong> {{effectiveDowntime}} Days</span>
-              {{#each chronicle.reporting.reputationGained as |amount facId|}}
-                <span> | <strong>{{#if (lookup ../societyFactions facId)}}{{lookup ../societyFactions facId}}{{else}}{{facId}}{{/if}}:</strong> +{{amount}} Reputation</span>
-              {{/each}}
+              {{#if isSF2e}}
+              {{else}}
+                {{#each chronicle.reporting.reputationGained as |amount facId|}}
+                  <span> | <strong>{{#if (lookup ../societyFactions facId)}}{{lookup ../societyFactions facId}}{{else}}{{facId}}{{/if}}:</strong> +{{amount}} Reputation</span>
+                {{/each}}
+              {{/if}}
               {{#if chronicle.reporting.infamyGained}}
                 <span class="infamy-tag"> | <strong>Infamy:</strong> +{{chronicle.reporting.infamyGained}}</span>
               {{/if}}
