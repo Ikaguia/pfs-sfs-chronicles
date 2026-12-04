@@ -6,6 +6,7 @@
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const MODULE_ID = "pfs-sfs-chronicles";
 import { config } from "./Config.js";
+import { openTargetCompendium } from "./Utils.js";
 import { parseSummaryCheckboxesFromText } from "./ChronicleSheetApp.js";
 
 export class TemplateBuilderApp extends HandlebarsApplicationMixin(ApplicationV2) {
@@ -50,8 +51,12 @@ export class TemplateBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
       autoDetectCheckboxes: TemplateBuilderApp.#onAutoDetectCheckboxes,
       addFaction: TemplateBuilderApp.#onAddFaction,
       removeFaction: TemplateBuilderApp.#onRemoveFaction,
+      browseCompendium: TemplateBuilderApp.#onBrowseCompendium,
+      addBoon: TemplateBuilderApp.#onAddBoon,
       removeBoon: TemplateBuilderApp.#onRemoveBoon,
+      addItem: TemplateBuilderApp.#onAddItem,
       removeItem: TemplateBuilderApp.#onRemoveItem,
+      addKeepsake: TemplateBuilderApp.#onAddKeepsake,
       removeKeepsake: TemplateBuilderApp.#onRemoveKeepsake,
       openItemSheet: TemplateBuilderApp.#onOpenItemSheet
     }
@@ -109,6 +114,12 @@ export class TemplateBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
         merged.levelMin = Number(merged.levelRange);
         merged.levelMax = Number(merged.levelRange);
       }
+    }
+
+    if (merged.type === "ap") {
+      merged.levelMin = 1;
+      merged.levelMax = 20;
+      merged.levelRange = "1-20";
     }
 
     return merged;
@@ -354,15 +365,22 @@ export class TemplateBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
 
       foundry.utils.mergeObject(this.fixedData, expanded.fixed);
 
-      // Keep formatted levelRange string in sync with min/max inputs
-      const minLvl = Math.max(1, Math.min(20, Number(this.fixedData.levelMin) || 1));
-      const maxLvl = Math.max(minLvl, Math.min(20, Number(this.fixedData.levelMax) || minLvl));
-      this.fixedData.levelMin = minLvl;
-      this.fixedData.levelMax = maxLvl;
-      this.fixedData.levelRange = minLvl === maxLvl ? `${minLvl}` : `${minLvl}-${maxLvl}`;
+      // Adventure Paths always span levels 1-20
+      if (this.fixedData.type === "ap") {
+        this.fixedData.levelMin = 1;
+        this.fixedData.levelMax = 20;
+        this.fixedData.levelRange = "1-20";
+      } else {
+        // Keep formatted levelRange string in sync with min/max inputs
+        const minLvl = Math.max(1, Math.min(20, Number(this.fixedData.levelMin) || 1));
+        const maxLvl = Math.max(minLvl, Math.min(20, Number(this.fixedData.levelMax) || minLvl));
+        this.fixedData.levelMin = minLvl;
+        this.fixedData.levelMax = maxLvl;
+        this.fixedData.levelRange = minLvl === maxLvl ? `${minLvl}` : `${minLvl}-${maxLvl}`;
+      }
 
       // Re-render immediately when adventure type or level range changes
-      if (this.fixedData.type !== prevType || minLvl !== prevMin || maxLvl !== prevMax) {
+      if (this.fixedData.type !== prevType || this.fixedData.levelMin !== prevMin || this.fixedData.levelMax !== prevMax) {
         this.render();
       }
     }
@@ -533,14 +551,71 @@ export class TemplateBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
     this.render();
   }
 
+  static #onBrowseCompendium(event, target) {
+    openTargetCompendium(target.dataset.target, null);
+  }
+
+  async _promptAddByUuid(targetList) {
+    const labels = {
+      boons: "Add Boon via UUID",
+      items: "Add Unlocked Item via UUID",
+      keepsakes: "Add Keepsake via UUID"
+    };
+
+    const uuid = await foundry.applications.api.DialogV2.prompt({
+      window: { title: labels[targetList] },
+      content: `
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <label style="font-weight: 700;">Compendium UUID</label>
+          <input type="text" name="uuid" placeholder="Compendium.pf2e.equipment-srd.Item.xyz" autofocus />
+          <p class="notes" style="font-size: 0.82em; opacity: 0.85; margin: 0;">Tip: You can also drag and drop items directly onto the drop zone.</p>
+        </div>
+      `,
+      ok: {
+        label: "Add",
+        callback: (event, button) => button.form.elements.uuid.value.trim()
+      },
+      rejectClose: false
+    });
+
+    if (!uuid) return;
+
+    const doc = await fromUuid(uuid).catch(() => null);
+    if (!doc) {
+      ui.notifications.warn(`Could not resolve document for UUID: ${uuid}`);
+      return;
+    }
+
+    if (targetList === "boons") {
+      this.fixedData.boons.compendiumUuids.push(uuid);
+    } else if (targetList === "items") {
+      this.fixedData.items.push({ uuid, note: "" });
+    } else if (targetList === "keepsakes") {
+      this.fixedData.keepsakes.push({ uuid, note: "", maxPurchases: 1, purchasedCount: 0 });
+    }
+    this.render();
+  }
+
+  static async #onAddBoon() {
+    await this._promptAddByUuid("boons");
+  }
+
   static #onRemoveBoon(event, target) {
     this.fixedData.boons.compendiumUuids.splice(Number(target.dataset.index), 1);
     this.render();
   }
 
+  static async #onAddItem() {
+    await this._promptAddByUuid("items");
+  }
+
   static #onRemoveItem(event, target) {
     this.fixedData.items.splice(Number(target.dataset.index), 1);
     this.render();
+  }
+
+  static async #onAddKeepsake() {
+    await this._promptAddByUuid("keepsakes");
   }
 
   static #onRemoveKeepsake(event, target) {

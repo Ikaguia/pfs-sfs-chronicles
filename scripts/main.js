@@ -1122,20 +1122,24 @@ async function showChronicleMilestonesPopup(actor, appliedChronicle, allChronicl
  * @param {Actor} actor
  */
 async function promptPfsTrackerImport(actor) {
+  const currentXp = Number(actor.system?.details?.xp?.value ?? actor.system?.pfs?.xp ?? 0);
+  const defaultApplied = currentXp > 0;
+
   const result = await foundry.applications.api.DialogV2.prompt({
-    window: { title: "Import PFSTracker CSV" },
+    window: { title: "Import PFSTracker CSV", icon: "fa-solid fa-file-import" },
+    position: { width: 440 },
     content: `
-      <div class="form-group">
-        <label>Select PFSTracker Character Export (.csv)</label>
-        <input type="file" name="csvFile" accept=".csv,text/csv" required />
-        <p class="notes" style="font-size: 0.82em; color: #555; margin-top: 4px;">
-          Export your character from <strong>pfstracker.net</strong> as a <code>.csv</code> file and select it here. Matching Adventure Templates from the Compendium will be linked automatically when found.
-        </p>
-      </div>
-      <div class="form-group" style="margin-top: 8px;">
-        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
-          <input type="checkbox" name="markApplied" checked />
-          Mark imported chronicles as already applied to this character sheet
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <div>
+          <label style="display: block; font-weight: 700; margin-bottom: 4px;">PFSTracker Export (.csv)</label>
+          <input type="file" name="csvFile" accept=".csv,text/csv" required style="width: 100%;" />
+          <p class="notes" style="font-size: 0.85em; opacity: 0.85; margin: 4px 0 0;">
+            Upload a <code>.csv</code> export from <strong>pfstracker.net</strong>. Matching Compendium templates link automatically.
+          </p>
+        </div>
+        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin: 0;">
+          <input type="checkbox" name="markApplied" ${defaultApplied ? "checked" : ""} />
+          <span>Mark chronicles as already applied</span>
         </label>
       </div>
     `,

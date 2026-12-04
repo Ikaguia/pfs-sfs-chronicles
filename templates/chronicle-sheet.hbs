@@ -299,10 +299,10 @@
           <div class="form-row three-col">
             <div>
               <label>Level Range (Min – Max)</label>
-              <div class="level-range-inputs">
-                <input type="number" name="fixed.levelMin" value="{{chronicle.fixed.levelMin}}" min="1" max="20" placeholder="Min" />
-                <span>to</span>
-                <input type="number" name="fixed.levelMax" value="{{chronicle.fixed.levelMax}}" min="1" max="20" placeholder="Max" />
+              <div class="level-range-inputs" style="display: flex; align-items: center; gap: 6px;">
+                <input type="number" name="fixed.levelMin" value="{{chronicle.fixed.levelMin}}" min="1" max="20" placeholder="Min" style="flex: 1; min-width: 0; width: auto;" {{disabled (eq chronicle.fixed.type "ap")}} />
+                <span style="flex-shrink: 0;">to</span>
+                <input type="number" name="fixed.levelMax" value="{{chronicle.fixed.levelMax}}" min="1" max="20" placeholder="Max" style="flex: 1; min-width: 0; width: auto;" {{disabled (eq chronicle.fixed.type "ap")}} />
               </div>
             </div>
             <div>
@@ -367,9 +367,9 @@
             <label>Main Faction Reputation Gain</label>
             <input type="number" name="fixed.reputation.mainFactionGain" value="{{chronicle.fixed.reputation.mainFactionGain}}" placeholder="{{mainFactionRepPlaceholder}}" />
           </div>
-          <div class="sub-list-header">
+          <div class="sub-list-header" style="display: flex; justify-content: space-between; align-items: center;">
             <span>Additional Faction Gains</span>
-            <button type="button" data-action="addFaction" class="mini-btn"><i class="fa-solid fa-plus"></i> Add Faction</button>
+            <button type="button" data-action="addFaction" class="mini-btn" style="margin-left: auto;"><i class="fa-solid fa-plus"></i> Add Faction</button>
           </div>
           {{#each chronicle.fixed.reputation.additionalFactions as |fac idx|}}
             <div class="inline-row">
@@ -389,9 +389,12 @@
 
         <fieldset class="chronicle-fieldset">
           <legend>Associated Boons (Drag & Drop from Compendium)</legend>
-          <div class="sub-list-header">
+          <div class="sub-list-header" style="display: flex; justify-content: space-between; align-items: center;">
             <span>Compendium Boons</span>
-            <button type="button" data-action="addBoon" class="mini-btn"><i class="fa-solid fa-plus"></i> Add by UUID</button>
+            <div style="display: inline-flex; gap: 6px; margin-left: auto;">
+              <button type="button" data-action="addBoon" class="mini-btn"><i class="fa-solid fa-plus"></i> Add by UUID</button>
+              <button type="button" data-action="browseCompendium" data-target="boons" class="mini-btn"><i class="fa-solid fa-magnifying-glass"></i> Browse</button>
+            </div>
           </div>
           <div class="chronicle-drop-zone" data-drop-target="boons">
             <i class="fa-solid fa-download"></i> Drop Boon Items Here
@@ -411,9 +414,12 @@
 
         <fieldset class="chronicle-fieldset">
           <legend>Chronicle Items & Keepsakes (Drag & Drop)</legend>
-          <div class="sub-list-header">
-            <h4 style="margin: 0;">Unlocked Items</h4>
-            <button type="button" data-action="addItem" class="mini-btn"><i class="fa-solid fa-plus"></i> Add by UUID</button>
+          <div class="sub-list-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <h4 style="margin: 0; border: none; padding: 0;">Unlocked Items</h4>
+            <div style="display: inline-flex; gap: 6px; margin-left: auto;">
+              <button type="button" data-action="addItem" class="mini-btn"><i class="fa-solid fa-plus"></i> Add by UUID</button>
+              <button type="button" data-action="browseCompendium" data-target="items" class="mini-btn"><i class="fa-solid fa-magnifying-glass"></i> Browse</button>
+            </div>
           </div>
           <div class="chronicle-drop-zone" data-drop-target="items">
             <i class="fa-solid fa-sword"></i> Drop Unlocked Items Here
@@ -428,9 +434,12 @@
             </div>
           {{/each}}
 
-          <div class="sub-list-header" style="margin-top: 12px;">
-            <h4 style="margin: 0;">Keepsakes (Limited Quantity)</h4>
-            <button type="button" data-action="addKeepsake" class="mini-btn"><i class="fa-solid fa-plus"></i> Add by UUID</button>
+          <div class="sub-list-header" style="margin-top: 12px; display: flex; justify-content: space-between; align-items: center;">
+            <h4 style="margin: 0; border: none; padding: 0;">Keepsakes (Limited Quantity)</h4>
+            <div style="display: inline-flex; gap: 6px; margin-left: auto;">
+              <button type="button" data-action="addKeepsake" class="mini-btn"><i class="fa-solid fa-plus"></i> Add by UUID</button>
+              <button type="button" data-action="browseCompendium" data-target="keepsakes" class="mini-btn"><i class="fa-solid fa-magnifying-glass"></i> Browse</button>
+            </div>
           </div>
           <div class="chronicle-drop-zone" data-drop-target="keepsakes">
             <i class="fa-solid fa-gem"></i> Drop Keepsake Items Here

@@ -8,7 +8,7 @@ import { TemplateBuilderApp } from "./TemplateBuilderApp.js";
 import { SocietyEarnIncomeDialog } from "./EarnIncomeDialog.js";
 import { exportChronicleAsAdventureTemplate } from "./main.js";
 import { config } from "./Config.js";
-import { objectMap, clamp } from "./Utils.js";
+import { objectMap, clamp, openTargetCompendium } from "./Utils.js";
 
 export class ChronicleSheetApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /**
@@ -66,6 +66,7 @@ export class ChronicleSheetApp extends HandlebarsApplicationMixin(ApplicationV2)
       removeItem: ChronicleSheetApp.#onRemoveItem,
       addKeepsake: ChronicleSheetApp.#onAddKeepsake,
       removeKeepsake: ChronicleSheetApp.#onRemoveKeepsake,
+      browseCompendium: ChronicleSheetApp.#onBrowseCompendium,
       addFaction: ChronicleSheetApp.#onAddFaction,
       removeFaction: ChronicleSheetApp.#onRemoveFaction,
       addReportedFaction: ChronicleSheetApp.#onAddReportedFaction,
@@ -125,7 +126,11 @@ export class ChronicleSheetApp extends HandlebarsApplicationMixin(ApplicationV2)
     }
 
     // Ensure levelMin / levelMax are initialized from levelRange if missing
-    if (chronicle.fixed.levelMin === undefined || chronicle.fixed.levelMax === undefined) {
+    if (chronicle.fixed.type === "ap") {
+      chronicle.fixed.levelMin = 1;
+      chronicle.fixed.levelMax = 20;
+      chronicle.fixed.levelRange = "1-20";
+    } else if (chronicle.fixed.levelMin === undefined || chronicle.fixed.levelMax === undefined) {
       const match = String(chronicle.fixed.levelRange || "1-4").match(/(\d+)\s*-\s*(\d+)/);
       if (match) {
         chronicle.fixed.levelMin = Number(match[1]);
@@ -672,12 +677,19 @@ export class ChronicleSheetApp extends HandlebarsApplicationMixin(ApplicationV2)
 
         foundry.utils.mergeObject(chronicle.fixed, expanded.fixed);
 
-        // Keep formatted levelRange string in sync with min/max inputs
-        const minLvl = clamp(Number(chronicle.fixed.levelMin) || 1, 1, 20);
-        const maxLvl = clamp(Number(chronicle.fixed.levelMax) || minLvl, minLvl, 20);
-        chronicle.fixed.levelMin = minLvl;
-        chronicle.fixed.levelMax = maxLvl;
-        chronicle.fixed.levelRange = minLvl === maxLvl ? `${minLvl}` : `${minLvl}-${maxLvl}`;
+        // Adventure Paths always span levels 1-20
+        if (chronicle.fixed.type === "ap") {
+          chronicle.fixed.levelMin = 1;
+          chronicle.fixed.levelMax = 20;
+          chronicle.fixed.levelRange = "1-20";
+        } else {
+          // Keep formatted levelRange string in sync with min/max inputs
+          const minLvl = clamp(Number(chronicle.fixed.levelMin) || 1, 1, 20);
+          const maxLvl = clamp(Number(chronicle.fixed.levelMax) || minLvl, minLvl, 20);
+          chronicle.fixed.levelMin = minLvl;
+          chronicle.fixed.levelMax = maxLvl;
+          chronicle.fixed.levelRange = minLvl === maxLvl ? `${minLvl}` : `${minLvl}-${maxLvl}`;
+        }
       }
     });
   }
@@ -712,6 +724,10 @@ export class ChronicleSheetApp extends HandlebarsApplicationMixin(ApplicationV2)
     if (!current) return;
 
     await exportChronicleAsAdventureTemplate(current);
+  }
+
+  static #onBrowseCompendium(event, target) {
+    openTargetCompendium(target.dataset.target, this.actor);
   }
 
   /**

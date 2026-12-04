@@ -47,10 +47,10 @@
       <div class="form-row three-col">
         <div>
           <label>Level Range (Min – Max)</label>
-          <div class="level-range-inputs">
-            <input type="number" name="fixed.levelMin" value="{{fixed.levelMin}}" min="1" max="20" placeholder="Min" />
-            <span>to</span>
-            <input type="number" name="fixed.levelMax" value="{{fixed.levelMax}}" min="1" max="20" placeholder="Max" />
+          <div class="level-range-inputs" style="display: flex; align-items: center; gap: 6px;">
+            <input type="number" name="fixed.levelMin" value="{{fixed.levelMin}}" min="1" max="20" placeholder="Min" style="flex: 1; min-width: 0; width: auto;" {{disabled (eq fixed.type "ap")}} />
+            <span style="flex-shrink: 0;">to</span>
+            <input type="number" name="fixed.levelMax" value="{{fixed.levelMax}}" min="1" max="20" placeholder="Max" style="flex: 1; min-width: 0; width: auto;" {{disabled (eq fixed.type "ap")}} />
           </div>
         </div>
         <div>
@@ -118,9 +118,9 @@
         <label>Main Faction Reputation Gained</label>
         <input type="number" name="fixed.reputation.mainFactionGain" value="{{fixed.reputation.mainFactionGain}}" placeholder="{{mainFactionRepPlaceholder}}" />
       </div>
-      <div class="sub-list-header">
+      <div class="sub-list-header" style="display: flex; justify-content: space-between; align-items: center;">
         <span>Additional Factions</span>
-        <button type="button" data-action="addFaction" class="mini-btn"><i class="fa-solid fa-plus"></i> Add Faction</button>
+        <button type="button" data-action="addFaction" class="mini-btn" style="margin-left: auto;"><i class="fa-solid fa-plus"></i> Add Faction</button>
       </div>
       {{#each fixed.reputation.additionalFactions as |fac idx|}}
         <div class="inline-row">
@@ -142,7 +142,13 @@
     <fieldset class="chronicle-fieldset">
       <legend>Boons, Unlocked Items & Keepsakes</legend>
 
-      <h4>Associated Boons</h4>
+      <div class="sub-list-header" style="margin-top: 0; padding-top: 0; border-top: none; display: flex; justify-content: space-between; align-items: center;">
+        <h4 style="margin: 0; border: none; padding: 0;">Associated Boons</h4>
+        <div style="display: inline-flex; gap: 6px; margin-left: auto;">
+          <button type="button" data-action="addBoon" class="mini-btn"><i class="fa-solid fa-plus"></i> Add by UUID</button>
+          <button type="button" data-action="browseCompendium" data-target="boons" class="mini-btn"><i class="fa-solid fa-magnifying-glass"></i> Browse</button>
+        </div>
+      </div>
       <div class="chronicle-drop-zone" data-drop-target="boons">
         <i class="fa-solid fa-download"></i> Drag & Drop Compendium Boons Here
       </div>
@@ -158,7 +164,13 @@
         <textarea name="fixed.boons.customText" rows="6" style="width: 100%;">{{fixed.boons.customText}}</textarea>
       </div>
 
-      <h4 style="margin-top: 12px;">Chronicle Items</h4>
+      <div class="sub-list-header" style="margin-top: 12px; display: flex; justify-content: space-between; align-items: center;">
+        <h4 style="margin: 0; border: none; padding: 0;">Chronicle Items</h4>
+        <div style="display: inline-flex; gap: 6px; margin-left: auto;">
+          <button type="button" data-action="addItem" class="mini-btn"><i class="fa-solid fa-plus"></i> Add by UUID</button>
+          <button type="button" data-action="browseCompendium" data-target="items" class="mini-btn"><i class="fa-solid fa-magnifying-glass"></i> Browse</button>
+        </div>
+      </div>
       <div class="chronicle-drop-zone" data-drop-target="items">
         <i class="fa-solid fa-sword"></i> Drag & Drop Unlocked Items Here
       </div>
@@ -172,7 +184,13 @@
         </div>
       {{/each}}
 
-      <h4 style="margin-top: 12px;">Keepsakes (Limited Quantity)</h4>
+      <div class="sub-list-header" style="margin-top: 12px; display: flex; justify-content: space-between; align-items: center;">
+        <h4 style="margin: 0; border: none; padding: 0;">Keepsakes (Limited Quantity)</h4>
+        <div style="display: inline-flex; gap: 6px; margin-left: auto;">
+          <button type="button" data-action="addKeepsake" class="mini-btn"><i class="fa-solid fa-plus"></i> Add by UUID</button>
+          <button type="button" data-action="browseCompendium" data-target="keepsakes" class="mini-btn"><i class="fa-solid fa-magnifying-glass"></i> Browse</button>
+        </div>
+      </div>
       <div class="chronicle-drop-zone" data-drop-target="keepsakes">
         <i class="fa-solid fa-gem"></i> Drag & Drop Keepsakes Here
       </div>
