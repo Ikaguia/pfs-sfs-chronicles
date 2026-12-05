@@ -1228,25 +1228,49 @@ export async function importPfsTrackerCsv(actor, csvText, { markApplied = true }
   }
 
   // Build lookup index of Compendium / World Adventure Templates by adventureId or name
+  const isSF2e = game.system.id === "sf2e";
+  const sysConfig = isSF2e ? config.sf2e : config.pf2e;
+  const expectedRootFolder = isSF2e ? "starfinder" : "pathfinder";
+  const excludedRootFolder = isSF2e ? "pathfinder" : "starfinder";
+
+  const normalizeAdvKey = (s) =>
+    String(s || "")
+      .toLowerCase()
+      .replace(/[\u2010-\u2015\u2212]/g, "-")
+      .trim();
+
+  const belongsToCurrentSystemFolder = (doc) => {
+    let folder = doc?.folder;
+    while (folder) {
+      const fName = folder.name?.toLowerCase().trim();
+      if (fName === excludedRootFolder) return false;
+      if (fName === expectedRootFolder) return true;
+      folder = folder.folder;
+    }
+    // Also check template's stored system flag if not inside a Pathfinder/Starfinder folder
+    const tplSystem = doc?.getFlag(MODULE_ID, "templateData")?.system;
+    if (tplSystem && tplSystem !== game.system.id) return false;
+    return true;
+  };
+
   const templateById = new Map();
   const templateByName = new Map();
-  const registerTemplate = (tpl) => {
+  const registerTemplate = (doc) => {
+    if (!belongsToCurrentSystemFolder(doc)) return;
+    const tpl = doc?.getFlag(MODULE_ID, "templateData");
     if (!tpl) return;
-    if (tpl.adventureId) templateById.set(tpl.adventureId.toLowerCase().trim(), tpl);
-    if (tpl.adventureName) templateByName.set(tpl.adventureName.toLowerCase().trim(), tpl);
+    if (tpl.adventureId) templateById.set(normalizeAdvKey(tpl.adventureId), tpl);
+    if (tpl.adventureName) templateByName.set(normalizeAdvKey(tpl.adventureName), tpl);
   };
 
   for (const j of game.journal) {
-    registerTemplate(j.getFlag(MODULE_ID, "templateData"));
+    registerTemplate(j);
   }
   const pack = game.packs.get(`${MODULE_ID}.adventure-chronicles`);
   if (pack) {
     const docs = await pack.getDocuments();
-    for (const d of docs) registerTemplate(d.getFlag(MODULE_ID, "templateData"));
+    for (const d of docs) registerTemplate(d);
   }
-
-  const isSF2e = game.system.id === "sf2e";
-  const sysConfig = isSF2e ? config.sf2e : config.pf2e;
 
   // Map PFSTracker faction names / abbreviations to our faction codes
   const factionNameToCode = {};
@@ -1273,8 +1297,8 @@ export async function importPfsTrackerCsv(actor, csvText, { markApplied = true }
     const parsedAdv = parsePfsTrackerAdventure(rawAdv);
 
     const matchedTemplate =
-      templateById.get(parsedAdv.adventureId.toLowerCase()) ||
-      templateByName.get(parsedAdv.adventureName.toLowerCase()) ||
+      templateById.get(normalizeAdvKey(parsedAdv.adventureId)) ||
+      templateByName.get(normalizeAdvKey(parsedAdv.adventureName)) ||
       null;
     const baseChronicle = createChronicleForActor(actor, matchedTemplate || {});
 
