@@ -109,3 +109,8 @@ This module was made with help from generative AI (namely Gemini). I am a softwa
 - Checkboxes on JournalEntry preview will use checkbox symbols instead of the tags.
 - SFS2 minimum version fixed.
 - Removed all mentions of Factions on SFS2, as well as the Wayfinder / Faction boon notifications.
+
+### [Unreleased]
+
+- Added many SFS2 chronicles to the compendium.
+- When importing SF2e characters, the importer should no longer try to use PF2e chronicles, and vice versa.
