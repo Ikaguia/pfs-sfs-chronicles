@@ -51,3 +51,60 @@ export async function openTargetCompendium(targetType, actor) {
 
   return tab.open({ filter });
 }
+
+/**
+ * Finds a matching Adventure Template JournalEntry in World Journals or the
+ * `pfs-sfs-chronicles.adventure-chronicles` compendium, respecting the active
+ * system folder (Pathfinder vs Starfinder) and normalizing Unicode dashes to `-`.
+ *
+ * @param {Object} fixed - The chronicle's `fixed` data object
+ * @returns {Promise<JournalEntry|null>}
+ */
+export async function findMatchingCompendiumTemplate(fixed) {
+  if (!fixed) return null;
+
+  const isSF2e = game.system.id === "sf2e";
+  const expectedRootFolder = isSF2e ? "starfinder" : "pathfinder";
+  const excludedRootFolder = isSF2e ? "pathfinder" : "starfinder";
+  const normalizeKey = (s) =>
+    String(s || "")
+      .toLowerCase()
+      .replace(/[\u2010-\u2015\u2212]/g, "-")
+      .trim();
+
+  const targetId = normalizeKey(fixed.adventureId);
+  const targetName = normalizeKey(fixed.adventureName);
+  if (!targetId && !targetName) return null;
+
+  const belongsToCurrentSystemFolder = (doc) => {
+    let folder = doc?.folder;
+    while (folder) {
+      const fName = folder.name?.toLowerCase().trim();
+      if (fName === excludedRootFolder) return false;
+      if (fName === expectedRootFolder) return true;
+      folder = folder.folder;
+    }
+    const tplSystem = doc?.getFlag("pfs-sfs-chronicles", "templateData")?.system;
+    if (tplSystem && tplSystem !== game.system.id) return false;
+    return true;
+  };
+
+  const matchesDoc = (doc) => {
+    if (!belongsToCurrentSystemFolder(doc)) return false;
+    const tpl = doc?.getFlag("pfs-sfs-chronicles", "templateData");
+    if (!tpl) return false;
+    if (targetId && tpl.adventureId && normalizeKey(tpl.adventureId) === targetId) return true;
+    if (targetName && tpl.adventureName && normalizeKey(tpl.adventureName) === targetName) return true;
+    return false;
+  };
+
+  // Check Compendium first, then World Journals
+  const pack = game.packs.get("pfs-sfs-chronicles.adventure-chronicles");
+  if (pack) {
+    const docs = await pack.getDocuments();
+    const match = docs.find(matchesDoc);
+    if (match) return match;
+  }
+
+  return game.journal.find(matchesDoc) ?? null;
+}

@@ -1,6 +1,7 @@
 import { ChronicleSheetApp } from "./ChronicleSheetApp.js";
 import { TemplateBuilderApp } from "./TemplateBuilderApp.js";
 import { config } from "./Config.js";
+import { findMatchingCompendiumTemplate } from "./Utils.js";
 
 const MODULE_ID = "pfs-sfs-chronicles";
 
@@ -677,6 +678,8 @@ export async function exportChronicleAsAdventureTemplate(chronicle) {
   const pack = game.packs.get(`${MODULE_ID}.adventure-chronicles`);
   const canExportCompendium = game.user.isGM && pack && !pack.locked;
 
+  const existingCompendiumEntry = await findMatchingCompendiumTemplate(fixedData);
+
   const buttons = [
     {
       action: "journal",
@@ -693,8 +696,8 @@ export async function exportChronicleAsAdventureTemplate(chronicle) {
   if (game.user.isGM) {
     buttons.push({
       action: "compendium",
-      label: "Export to Compendium",
-      icon: "fa-solid fa-box-archive",
+      label: existingCompendiumEntry ? "Update Compendium" : "Export to Compendium",
+      icon: existingCompendiumEntry ? "fa-solid fa-arrows-rotate" : "fa-solid fa-box-archive",
       callback: async () => {
         if (!pack) {
           ui.notifications.error("Module Compendium 'adventure-chronicles' not found.");
@@ -704,8 +707,25 @@ export async function exportChronicleAsAdventureTemplate(chronicle) {
           ui.notifications.warn("The Society Adventure Chronicles compendium is locked. Unlock it first to export.");
           return;
         }
-        const created = await JournalEntry.create(buildJournalPayload(), { pack: pack.collection });
-        ui.notifications.info(`Exported "${created.name}" to ${pack.metadata.label}!`);
+        const payload = buildJournalPayload();
+        if (existingCompendiumEntry) {
+          await existingCompendiumEntry.update({
+            name: payload.name,
+            [`flags.${MODULE_ID}.templateData`]: payload.flags[MODULE_ID].templateData
+          });
+          const overviewPage =
+            existingCompendiumEntry.pages.find((p) => p.name === "Adventure Overview") ||
+            existingCompendiumEntry.pages.contents[0];
+          if (overviewPage) {
+            await overviewPage.update({ "text.content": payload.pages[0].text.content });
+          } else {
+            await existingCompendiumEntry.createEmbeddedDocuments("JournalEntryPage", payload.pages);
+          }
+          ui.notifications.info(`Updated "${payload.name}" in ${pack.metadata.label}!`);
+        } else {
+          const created = await JournalEntry.create(payload, { pack: pack.collection });
+          ui.notifications.info(`Exported "${created.name}" to ${pack.metadata.label}!`);
+        }
       }
     });
   }

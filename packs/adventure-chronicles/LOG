@@ -1,14 +1,14 @@
-2026/12/18-04:42:13.727 6ac Recovering log #246
-2026/12/18-04:42:13.735 6ac Delete type=3 #244
-2026/12/18-04:42:13.735 6ac Delete type=0 #246
-2026/12/18-04:47:37.126 3758 Level-0 table #251: started
-2026/12/18-04:47:37.129 3758 Level-0 table #251: 160032 bytes OK
-2026/12/18-04:47:37.129 3758 Delete type=0 #249
-2026/12/18-04:47:37.131 3758 Manual compaction at level-0 from '!folders!1TjTu3LqEVWcMCfR' @ 72057594037927935 : 1 .. '!journal.pages!zkhSlubncbj3IuGY.2yHdIlTND6wpOHb2' @ 0 : 0; will stop at '!journal.pages!yeNhYc1HLUN12xh7.eY14mfkbaaG9PnaY' @ 841 : 1
-2026/12/18-04:47:37.131 3758 Compacting 1@0 + 1@1 files
-2026/12/18-04:47:37.136 3758 Generated table #252@0: 214 keys, 177575 bytes
-2026/12/18-04:47:37.136 3758 Compacted 1@0 + 1@1 files => 177575 bytes
-2026/12/18-04:47:37.136 3758 compacted to: files[ 0 1 0 0 0 0 0 ]
-2026/12/18-04:47:37.136 3758 Delete type=2 #233
-2026/12/18-04:47:37.136 3758 Delete type=2 #251
-2026/12/18-04:47:37.138 3758 Manual compaction at level-0 from '!journal.pages!yeNhYc1HLUN12xh7.eY14mfkbaaG9PnaY' @ 841 : 1 .. '!journal.pages!zkhSlubncbj3IuGY.2yHdIlTND6wpOHb2' @ 0 : 0; will stop at (end)
+2026/12/18-05:27:58.888 6ac Recovering log #250
+2026/12/18-05:27:58.894 6ac Delete type=3 #248
+2026/12/18-05:27:58.895 6ac Delete type=0 #250
+2026/12/18-05:38:31.598 3758 Level-0 table #256: started
+2026/12/18-05:38:31.600 3758 Level-0 table #256: 5679 bytes OK
+2026/12/18-05:38:31.601 3758 Delete type=0 #254
+2026/12/18-05:38:31.603 3758 Manual compaction at level-0 from '!folders!1TjTu3LqEVWcMCfR' @ 72057594037927935 : 1 .. '!journal.pages!zkhSlubncbj3IuGY.2yHdIlTND6wpOHb2' @ 0 : 0; will stop at '!journal.pages!HKPQLeXeLEX8a7KB.dLWQ2EWj9MnKskAy' @ 843 : 1
+2026/12/18-05:38:31.603 3758 Compacting 1@0 + 1@1 files
+2026/12/18-05:38:31.607 3758 Generated table #257@0: 214 keys, 177696 bytes
+2026/12/18-05:38:31.607 3758 Compacted 1@0 + 1@1 files => 177696 bytes
+2026/12/18-05:38:31.608 3758 compacted to: files[ 0 1 0 0 0 0 0 ]
+2026/12/18-05:38:31.608 3758 Delete type=2 #252
+2026/12/18-05:38:31.608 3758 Delete type=2 #256
+2026/12/18-05:38:31.608 3758 Manual compaction at level-0 from '!journal.pages!HKPQLeXeLEX8a7KB.dLWQ2EWj9MnKskAy' @ 843 : 1 .. '!journal.pages!zkhSlubncbj3IuGY.2yHdIlTND6wpOHb2' @ 0 : 0; will stop at (end)
