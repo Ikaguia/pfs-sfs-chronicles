@@ -280,6 +280,13 @@
     {{#if (eq activeTab "fixed")}}
       <!-- TAB 2: FIXED ADVENTURE FIELDS -->
       <div class="edit-section-grid">
+        {{#if hasMatchingTemplate}}
+          <div style="display: flex; justify-content: flex-end; margin-bottom: -4px;">
+            <button type="button" data-action="syncFromCompendium" class="mini-btn" title="Reload fixed adventure data from the matching Compendium or World Journal template">
+              <i class="fa-solid fa-arrows-rotate"></i> Update Fixed Data from Compendium
+            </button>
+          </div>
+        {{/if}}
         <fieldset class="chronicle-fieldset">
           <legend>Adventure Metadata</legend>
           <div class="form-row two-col">

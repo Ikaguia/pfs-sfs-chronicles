@@ -79,7 +79,8 @@ export class ChronicleSheetApp extends HandlebarsApplicationMixin(ApplicationV2)
       copyCheckboxTag: ChronicleSheetApp.#onCopyCheckboxTag,
       autoDetectCheckboxes: ChronicleSheetApp.#onAutoDetectCheckboxes,
       openItemSheet: ChronicleSheetApp.#onOpenItemSheet,
-      exportAsTemplate: ChronicleSheetApp.#onExportAsTemplate
+      exportAsTemplate: ChronicleSheetApp.#onExportAsTemplate,
+      syncFromCompendium: ChronicleSheetApp.#onSyncFromCompendium
     }
   };
 
@@ -183,6 +184,11 @@ export class ChronicleSheetApp extends HandlebarsApplicationMixin(ApplicationV2)
     // Determine Subtier/Level payout display (top-right box of official sheets)
     const levelPayouts = this._getSubtierPayouts(chronicle, typeConfig, sysConfig);
 
+    // Check if a matching template exists in the Compendium / World Journals (only needed in Edit Mode)
+    const matchingTemplateDoc = this.editMode
+      ? await findMatchingCompendiumTemplate(chronicle.fixed)
+      : null;
+
     // Effective Downtime Days (uses fixed value or type default, halved on Slow Track)
     const rawDowntime = chronicle.fixed.downtimeDays;
     const baseDowntime = (rawDowntime !== null && rawDowntime !== undefined && rawDowntime !== "")
@@ -239,7 +245,8 @@ export class ChronicleSheetApp extends HandlebarsApplicationMixin(ApplicationV2)
       resolvedItems,
       resolvedKeepsakes,
       formattedSummary,
-      levelPayouts
+      levelPayouts,
+      hasMatchingTemplate: Boolean(matchingTemplateDoc)
     };
   }
 
@@ -726,6 +733,80 @@ export class ChronicleSheetApp extends HandlebarsApplicationMixin(ApplicationV2)
     await exportChronicleAsAdventureTemplate(current);
   }
 
+  static async #onSyncFromCompendium(event, target) {
+    const chronicles = this.actor.getFlag("pfs-sfs-chronicles", "chronicles") || [];
+    const current = chronicles.find((c) => c.id === this.chronicleId);
+    if (!current) return;
+
+    const matchedDoc = await findMatchingCompendiumTemplate(current.fixed);
+    if (!matchedDoc) {
+      ui.notifications.warn("No matching Adventure Template found in the Compendium or World Journals.");
+      return;
+    }
+
+    const templateData = foundry.utils.deepClone(matchedDoc.getFlag("pfs-sfs-chronicles", "templateData"));
+    if (!templateData) return;
+
+    const confirmed = await foundry.applications.api.DialogV2.confirm({
+      window: {
+        title: "Update Fixed Data from Compendium",
+        icon: "fa-solid fa-arrows-rotate"
+      },
+      content: `
+        <p>Replace this chronicle's <strong>Fixed Adventure Data</strong> with the latest template from <strong>${Handlebars.escapeExpression(matchedDoc.name)}</strong>?</p>
+        <p style="font-size: 0.85em; opacity: 0.85; margin-bottom: 0;">
+          Session reporting fields (XP, gold/credits, reputation, notes, event info) will be kept. Existing checked summary checkboxes and keepsake purchase counts will be preserved where IDs/UUIDs match.
+        </p>
+      `,
+      rejectClose: false
+    });
+    if (!confirmed) return;
+
+    await this._updateChronicle((c) => {
+      // Preserve existing checked states for summary checkboxes by ID
+      const prevCheckedById = new Map();
+      const prevBoxes = Array.isArray(c.fixed.summaryCheckboxes)
+        ? c.fixed.summaryCheckboxes
+        : Object.values(c.fixed.summaryCheckboxes || {});
+      for (const cb of prevBoxes) {
+        if (cb?.id) prevCheckedById.set(cb.id, Boolean(cb.checked));
+      }
+
+      if (templateData.summaryCheckboxes) {
+        const newBoxes = Array.isArray(templateData.summaryCheckboxes)
+          ? templateData.summaryCheckboxes
+          : Object.values(templateData.summaryCheckboxes);
+        templateData.summaryCheckboxes = newBoxes.map((cb) => ({
+          ...cb,
+          checked: prevCheckedById.get(cb.id) ?? Boolean(cb.checked)
+        }));
+      }
+
+      // Preserve keepsake purchase counts by UUID
+      const prevPurchasedByUuid = new Map();
+      const prevKeepsakes = Array.isArray(c.fixed.keepsakes)
+        ? c.fixed.keepsakes
+        : Object.values(c.fixed.keepsakes || {});
+      for (const ks of prevKeepsakes) {
+        if (ks?.uuid) prevPurchasedByUuid.set(ks.uuid, Number(ks.purchasedCount) || 0);
+      }
+
+      if (templateData.keepsakes) {
+        const newKeepsakes = Array.isArray(templateData.keepsakes)
+          ? templateData.keepsakes
+          : Object.values(templateData.keepsakes);
+        templateData.keepsakes = newKeepsakes.map((ks) => ({
+          ...ks,
+          purchasedCount: prevPurchasedByUuid.get(ks.uuid) ?? 0
+        }));
+      }
+
+      c.fixed = foundry.utils.mergeObject(c.fixed, templateData, { overwrite: true });
+    });
+
+    ui.notifications.info(`Updated fixed data from "${matchedDoc.name}".`);
+  }
+
   static #onBrowseCompendium(event, target) {
     openTargetCompendium(target.dataset.target, this.actor);
   }
@@ -1076,4 +1157,61 @@ export function parseSummaryCheckboxesFromText(rawText) {
 
   updatedText += rawText.slice(lastIndex);
   return { updatedText, detected };
+}
+
+/**
+ * Finds a matching Adventure Template JournalEntry in World Journals or the
+ * `pfs-sfs-chronicles.adventure-chronicles` compendium, respecting the active
+ * system folder (Pathfinder vs Starfinder) and normalizing Unicode dashes to `-`.
+ *
+ * @param {Object} fixed - The chronicle's `fixed` data object
+ * @returns {Promise<JournalEntry|null>}
+ */
+async function findMatchingCompendiumTemplate(fixed) {
+  if (!fixed) return null;
+
+  const isSF2e = game.system.id === "sf2e";
+  const expectedRootFolder = isSF2e ? "starfinder" : "pathfinder";
+  const excludedRootFolder = isSF2e ? "pathfinder" : "starfinder";
+  const normalizeKey = (s) =>
+    String(s || "")
+      .toLowerCase()
+      .replace(/[\u2010-\u2015\u2212]/g, "-")
+      .trim();
+
+  const targetId = normalizeKey(fixed.adventureId);
+  const targetName = normalizeKey(fixed.adventureName);
+  if (!targetId && !targetName) return null;
+
+  const belongsToCurrentSystemFolder = (doc) => {
+    let folder = doc?.folder;
+    while (folder) {
+      const fName = folder.name?.toLowerCase().trim();
+      if (fName === excludedRootFolder) return false;
+      if (fName === expectedRootFolder) return true;
+      folder = folder.folder;
+    }
+    const tplSystem = doc?.getFlag("pfs-sfs-chronicles", "templateData")?.system;
+    if (tplSystem && tplSystem !== game.system.id) return false;
+    return true;
+  };
+
+  const matchesDoc = (doc) => {
+    if (!belongsToCurrentSystemFolder(doc)) return false;
+    const tpl = doc?.getFlag("pfs-sfs-chronicles", "templateData");
+    if (!tpl) return false;
+    if (targetId && tpl.adventureId && normalizeKey(tpl.adventureId) === targetId) return true;
+    if (targetName && tpl.adventureName && normalizeKey(tpl.adventureName) === targetName) return true;
+    return false;
+  };
+
+  // Check Compendium first, then World Journals
+  const pack = game.packs.get("pfs-sfs-chronicles.adventure-chronicles");
+  if (pack) {
+    const docs = await pack.getDocuments();
+    const match = docs.find(matchesDoc);
+    if (match) return match;
+  }
+
+  return game.journal.find(matchesDoc) ?? null;
 }
