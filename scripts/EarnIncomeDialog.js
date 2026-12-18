@@ -5,6 +5,7 @@
  * and calculated currency without relying on chat message scraping.
  */
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
+import { config } from "./Config.js";
 
 export class SocietyEarnIncomeDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   /**
@@ -152,6 +153,11 @@ export class SocietyEarnIncomeDialog extends HandlebarsApplicationMixin(Applicat
     const CoinsCls = game.pf2e?.Coins;
 
     const toCoins = (raw = {}) => {
+      if (game.system.id === "sf2e") {
+        raw.sp = (raw.sp || 0) + Math.ceil((raw.cp || 0) / 10);
+        raw.cp = 0;
+      }
+
       if (CoinsCls) return new CoinsCls(raw);
       const cp = (raw.pp || 0) * 1000 + (raw.gp || 0) * 100 + (raw.sp || 0) * 10 + (raw.cp || 0);
       const goldValue = cp / 100;
@@ -213,8 +219,10 @@ export class SocietyEarnIncomeDialog extends HandlebarsApplicationMixin(Applicat
 
     const totalReward = rewardPerDay.scale(days);
     const isSF2e = game.system.id === "sf2e";
+    const sysConfig = isSF2e ? config.sf2e : config.pf2e;
+
     const goldValue = Number(totalReward.goldValue ?? 0);
-    const earnedCurrency = Math.round(goldValue * (isSF2e ? 10 : 1) * 100) / 100;
+    const earnedCurrency = Math.round(goldValue * sysConfig.currencyScale * 100) / 100;
 
     return {
       level,

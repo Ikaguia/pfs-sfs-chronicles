@@ -110,7 +110,7 @@ This module was made with help from generative AI (namely Gemini). I am a softwa
 - SFS2 minimum version fixed.
 - Removed all mentions of Factions on SFS2, as well as the Wayfinder / Faction boon notifications.
 
-### [Unreleased]
+### [0.1.3]
 
 - Added many chronicles to the compendium.
 - When importing SF2e characters, the importer should no longer try to use PF2e chronicles, and vice versa.
@@ -120,4 +120,4 @@ This module was made with help from generative AI (namely Gemini). I am a softwa
 - Added "Reload fixed adventure data from compendium" button.
 - Changed "Export to Compendium" to "Update Compendium" when the chronicle already exists in the compendium.
 - Added "Society Summary", to gather information from all characters with the same OPID.
-- Earn income fixes.
+- Earn income fixes (includes fix for low lvl sf2e earn income).
