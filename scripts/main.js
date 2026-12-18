@@ -1584,7 +1584,9 @@ function parsePfsTrackerAdventure(raw) {
   const isSF2e = game.system.id === "sf2e";
   const sysConfig = isSF2e ? config.sf2e : config.pf2e;
 
-  const trimmed = String(raw || "").trim();
+  const trimmed = String(raw || "")
+    .replace(/[\u2010-\u2015\u2212]/g, "-")
+    .trim();
   const colonIdx = trimmed.indexOf(":");
   let adventureId = "";
   let adventureName = trimmed || "Imported Adventure";

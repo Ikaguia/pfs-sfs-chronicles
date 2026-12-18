@@ -116,3 +116,4 @@ This module was made with help from generative AI (namely Gemini). I am a softwa
 - When importing SF2e characters, the importer should no longer try to use PF2e chronicles, and vice versa.
 - Added PFS2E Printables support.
 - Added "Sync Chronicles to Campaign Notes" button. While the module is enabled, only the unlocked chronicle items will be displayed, while it's disabled, the list of adventures will also be displayed.
+- Replaced Em-Dashes and similar characters in chronicles with regular hyphens, also applies to the importer.
