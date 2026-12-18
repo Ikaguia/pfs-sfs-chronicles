@@ -112,5 +112,6 @@ This module was made with help from generative AI (namely Gemini). I am a softwa
 
 ### [Unreleased]
 
-- Added many SFS2 chronicles to the compendium.
+- Added many chronicles to the compendium.
 - When importing SF2e characters, the importer should no longer try to use PF2e chronicles, and vice versa.
+- Added PFS2E Printables support.

@@ -61,6 +61,22 @@ export var config = {
 				downtime: 8,
 				bundleCount: 10,
 			},
+			printablesEncounter: {
+				label: "Printables Encounter",
+				idPlaceholder: "PR#1-01",
+				xp: 1,
+				rep: 1,
+				downtime: 2,
+				bundleCount: 2.5,
+			},
+			printablesAdventure: {
+				label: "Printables Adventure",
+				idPlaceholder: "PR#3-01",
+				xp: 4,
+				rep: 4,
+				downtime: 8,
+				bundleCount: 10,
+			},
 		},
 		reputationTiers: [
 			{ id: "ignored", label: "Ignored", min: 0, max: 19 },
