@@ -50,12 +50,22 @@ A Foundry VTT module for **Pathfinder Second Edition (`pf2e`)** and **Starfinder
 * Characters with no recorded chronicles can click **Import PFSTracker CSV** to import their full chronicle history exported from [pfstracker.net](https://pfstracker.net/).
 * Automatically sorts and groups entries by Chronicle #, merges *Earn Income* and *Buy* rows into their parent chronicles, maps faction reputation JSON entries, links matching Compendium Adventure Templates when available, and chains XP and wealth totals.
 
+
 ### 6. GM Adventure Template Builder
 * GMs can click **Create Society Adventure Template** in the Journal Directory sidebar (or export from any existing Chronicle Sheet) to author reusable Adventure Templates and save them to the World or export them directly into the **Society Adventure Chronicles** compendium pack. <img width="1047" height="880" alt="image" src="https://github.com/user-attachments/assets/358e48b7-4f18-4c43-afb1-8c9d29104a20" />
 
 
 ### 7. Safe to plug in and out
 * Characters with chronicles applied can be exported and used in servers without this module. As all of the data is saved in character flags, no data is lost, when the module is not enabled, the chronicles are simply not shown.
+
+
+### 8. Society Summary
+* Quickly summarize all your characters, with a list of completed scenarios (and repeats), as well as your total exp gained. <img width="668" height="750" alt="image" src="https://github.com/user-attachments/assets/51c48421-e8ce-4115-a2d9-e586ddcec3e0" />
+
+
+### 9. Sync to Campaign Notes
+* Optionally save to your campaign notes all your unlocked items and completed scenarios (these are hidden for convenience while the module is enabled), so you can quickly reference in other servers. <img width="547" height="535" alt="image" src="https://github.com/user-attachments/assets/be7aeb02-cab6-4d5d-b43c-3abac6c73765" />
+
 
 ---
 
