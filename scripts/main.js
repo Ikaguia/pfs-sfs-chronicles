@@ -1,5 +1,6 @@
 import { ChronicleSheetApp } from "./ChronicleSheetApp.js";
 import { TemplateBuilderApp } from "./TemplateBuilderApp.js";
+import { SocietySummaryApp } from "./SocietySummaryApp.js";
 import { config } from "./Config.js";
 import { findMatchingCompendiumTemplate } from "./Utils.js";
 
@@ -22,13 +23,35 @@ Hooks.once("init", () => {
   foundry.applications.handlebars.loadTemplates([
     `modules/${MODULE_ID}/templates/chronicle-sheet.hbs`,
     `modules/${MODULE_ID}/templates/actor-chronicle-section.hbs`,
-    `modules/${MODULE_ID}/templates/template-builder.hbs`
+    `modules/${MODULE_ID}/templates/template-builder.hbs`,
+    `modules/${MODULE_ID}/templates/society-summary.hbs`
   ]);
 });
 
 /* ==========================================================================
- * 1B. JOURNAL SIDEBAR & TEMPLATE BUILDER HOOKS
+ * 1B. JOURNAL & ACTOR SIDEBAR HOOKS
  * ========================================================================== */
+
+Hooks.on("renderActorDirectory", (app, html) => {
+  const $html = html instanceof jQuery ? html : $(html);
+  const footer = $html.find(".directory-footer");
+  if (!footer.length || footer.find(".society-summary-btn").length) return;
+
+  const btn = $(`
+    <button type="button" class="society-summary-btn" style="width: 100%; margin-bottom: 4px;">
+      <i class="fa-solid fa-clipboard-list"></i> Society Summary
+    </button>
+  `);
+
+  btn.on("click", () => new SocietySummaryApp().render(true));
+
+  const compendiumBtn = footer.find("button.compendium-browser-btn, .open-compendium-browser, button:contains('Compendium Browser')").first();
+  if (compendiumBtn.length) {
+    compendiumBtn.before(btn);
+  } else {
+    footer.prepend(btn);
+  }
+});
 
 Hooks.on("renderJournalDirectory", (app, html) => {
   if (!game.user.isGM) return;

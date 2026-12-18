@@ -119,3 +119,4 @@ This module was made with help from generative AI (namely Gemini). I am a softwa
 - Replaced Em-Dashes and similar characters in chronicles with regular hyphens, also applies to the importer.
 - Added "Reload fixed adventure data from compendium" button.
 - Changed "Export to Compendium" to "Update Compendium" when the chronicle already exists in the compendium.
+- Added "Society Summary", to gather information from all characters with the same OPID.

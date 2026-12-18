@@ -1,0 +1,61 @@
+<div class="summary-scroll-container builder-scroll-container {{#if isSF2e}}theme-sf2e{{else}}theme-pf2e{{/if}}">
+  <fieldset class="chronicle-fieldset" style="margin-bottom: 14px;">
+    <legend>Organized Play ID</legend>
+    {{#if opIds.length}}
+      <div class="form-row two-col" style="align-items: end;">
+        <div>
+          <label for="pfs-summary-op-id">Select Paizo OP ID</label>
+          <select id="pfs-summary-op-id" name="opId">
+            {{#each opIds as |id|}}
+              <option value="{{id}}" {{#if (eq id ../selectedOpId)}}selected{{/if}}>{{id}}</option>
+            {{/each}}
+          </select>
+        </div>
+        <div style="padding-bottom: 4px; text-align: right;">
+          <span style="font-size: 0.85rem; color: #bb9;">Total XP Gained</span>
+          <div style="font-size: 1.35rem; font-weight: 700; color: #111827;">{{totalXp}} XP</div>
+        </div>
+      </div>
+      {{#if characterNames}}
+        <p class="hint" style="margin: 6px 0 0;">
+          <strong>Characters ({{characterCount}}):</strong> {{characterNames}}
+        </p>
+      {{/if}}
+    {{else}}
+      <p class="hint" style="margin: 0;">
+        No characters with a Paizo Organized Play ID were found among the actors you have permission to view.
+      </p>
+    {{/if}}
+  </fieldset>
+
+  {{#if opIds.length}}
+    {{#if categories.length}}
+      <div class="edit-section-grid">
+        {{#each categories as |cat|}}
+          <fieldset class="chronicle-fieldset">
+            <legend style="color: #bb9;">{{cat.label}} ({{cat.items.length}})</legend>
+            <ul style="margin: 0; padding-left: 20px; line-height: 1.65;">
+              {{#each cat.items as |item|}}
+                <li>
+                  {{#if item.adventureId}}<strong>{{item.adventureId}}:</strong> {{/if}}
+                  {{#if item.storeUrl}}
+                    <a href="{{item.storeUrl}}" target="_blank" style="color: #1e3a8a;">{{item.adventureName}}</a>
+                  {{else}}
+                    {{item.adventureName}}
+                  {{/if}}
+                  {{#if item.countNote}}
+                    <span style="font-weight: 600; color: #5e0000;"> — {{item.countNote}}</span>
+                  {{/if}}
+                </li>
+              {{/each}}
+            </ul>
+          </fieldset>
+        {{/each}}
+      </div>
+    {{else}}
+      <div class="chronicles-empty-state">
+        <p>No completed scenarios or adventures recorded for OP ID <strong>{{selectedOpId}}</strong>.</p>
+      </div>
+    {{/if}}
+  {{/if}}
+</div>
