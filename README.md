@@ -74,7 +74,7 @@ A Foundry VTT module for **Pathfinder Second Edition (`pf2e`)** and **Starfinder
 * **Foundry VTT:** Version 14+
 * **Supported Game Systems:**
   * `pf2e` (Pathfinder Second Edition `8.7.0+`)
-  * `sf2e` (Starfinder Second Edition `1.7.0+`) - needs testing
+  * `sf2e` (Starfinder Second Edition `1.7.0+`)
 
 ### Manual Installation
 1. In Foundry VTT, navigate to the **Add-on Modules** tab and click **Install Module**.
