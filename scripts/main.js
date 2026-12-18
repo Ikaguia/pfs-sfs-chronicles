@@ -531,7 +531,7 @@ export async function syncChroniclesToCampaignNotes(actor) {
     { key: "bounties", label: "Bounties:", types: ["bounty"] },
     { key: "oneshots", label: "One Shot:", types: ["oneshot"] },
     { key: "aps", label: "Adventure Paths:", types: ["ap"] },
-    { key: "printables", label: "Printables:", types: ["printablesEncounter", "printablesAdventure"] }
+    { key: "printables", label: "Printables:", types: ["printablesencounter", "printablesadventure"] }
   ];
 
   const grouped = Object.fromEntries(sections.map((s) => [s.key, []]));
