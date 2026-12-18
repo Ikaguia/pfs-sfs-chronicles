@@ -496,6 +496,7 @@ async function postChronicleToChat(actor, chronicle) {
 export async function syncChroniclesToCampaignNotes(actor) {
   const isSF2e = game.system.id === "sf2e";
   const sysConfig = isSF2e ? config.sf2e : config.pf2e;
+  const charLevel = Number(actor.system?.details?.level?.value ?? 1);
   const chronicles = (actor.getFlag(MODULE_ID, "chronicles") || [])
     .slice()
     .sort((a, b) => (Number(a.reporting?.chronicleNumber) || 0) - (Number(b.reporting?.chronicleNumber) || 0));
@@ -534,11 +535,19 @@ export async function syncChroniclesToCampaignNotes(actor) {
       const doc = await fromUuid(item.uuid).catch(() => null);
       const name = doc?.name ?? item.customName ?? "Unknown Item";
       const level = doc?.system?.level?.value;
+      const rarity = doc?.system?.traits?.rarity ?? "common";
+      const note = (item.note || "").trim();
+
+      // Omit items that are common, character level or lower, and have no notes
+      if (rarity === "common" && level !== undefined && level !== "" && Number(level) <= charLevel && !note) {
+        continue;
+      }
+
       const price = doc?.system?.price?.value?.toString();
       const details = [];
       if (level !== undefined && level !== "") details.push(`item ${level}`);
       if (price) details.push(price);
-      if (item.note) details.push(Handlebars.escapeExpression(item.note));
+      if (note) details.push(Handlebars.escapeExpression(note));
       const detailStr = details.length ? ` (${details.join("; ")})` : "";
       itemsList.push(`    <li>\n        <p>@UUID[${item.uuid}]{${Handlebars.escapeExpression(name)}}${detailStr}</p>\n    </li>`);
     }
@@ -550,11 +559,19 @@ export async function syncChroniclesToCampaignNotes(actor) {
       const doc = await fromUuid(ks.uuid).catch(() => null);
       const name = doc?.name ?? ks.customName ?? "Unknown Item";
       const level = doc?.system?.level?.value;
+      const rarity = doc?.system?.traits?.rarity ?? "common";
+      const note = (ks.note || "").trim();
+
+      // Omit keepsakes that are common, character level or lower, and have no notes
+      if (rarity === "common" && level !== undefined && level !== "" && Number(level) <= charLevel && !note) {
+        continue;
+      }
+
       const price = doc?.system?.price?.value?.toString();
       const details = [];
       if (level !== undefined && level !== "") details.push(`item ${level}`);
       if (price) details.push(price);
-      if (ks.note) details.push(Handlebars.escapeExpression(ks.note));
+      if (note) details.push(Handlebars.escapeExpression(note));
       if (ks.maxPurchases) details.push(`limit ${ks.maxPurchases}`);
       const detailStr = details.length ? ` (${details.join("; ")})` : "";
       itemsList.push(`    <li>\n        <p>@UUID[${ks.uuid}]{${Handlebars.escapeExpression(name)}}${detailStr}</p>\n    </li>`);
@@ -577,18 +594,17 @@ export async function syncChroniclesToCampaignNotes(actor) {
   }
 
   const currentNotes = actor.system?.details?.biography?.campaignNotes || "";
-  const existingRegex = /<div\s+data-pfs-chronicles="true"[^>]*>[\s\S]*?<\/div>/i;
-  const hasExisting = existingRegex.test(currentNotes);
-  const textBefore = hasExisting
-    ? currentNotes.split(existingRegex)[0].trim()
-    : currentNotes.trim();
-  const hrPrefix = textBefore && blockParts.length ? `<hr class="pfs-chronicles-hr" />\n` : "";
+
+  // Parse existing HTML so nested <div> tags inside data-pfs-chronicles are removed cleanly
+  const container = document.createElement("div");
+  container.innerHTML = currentNotes;
+  container.querySelectorAll('[data-pfs-chronicles="true"]').forEach((el) => el.remove());
+
+  const cleanedNotes = container.innerHTML.trim();
+  const hrPrefix = cleanedNotes && blockParts.length ? `<hr class="pfs-chronicles-hr" />\n` : "";
 
   const sectionHtml = `<div data-pfs-chronicles="true">\n${hrPrefix}${blockParts.join("\n")}\n</div>`;
-
-  const updatedNotes = hasExisting
-    ? currentNotes.replace(existingRegex, sectionHtml)
-    : `${currentNotes.trim()}${currentNotes.trim() ? "\n\n" : ""}${sectionHtml}`;
+  const updatedNotes = cleanedNotes ? `${cleanedNotes}\n\n${sectionHtml}` : sectionHtml;
 
   await actor.update({ "system.details.biography.campaignNotes": updatedNotes });
   ui.notifications.info(`Updated Campaign Notes (${sysConfig.societyShort} Chronicles) for ${actor.name}.`);
