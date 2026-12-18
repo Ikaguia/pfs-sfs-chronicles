@@ -203,9 +203,12 @@ export class ChronicleSheetApp extends HandlebarsApplicationMixin(ApplicationV2)
     const downtimeSpent = downtimeActivities.reduce((sum, act) => sum + (Number(act.days) || 0), 0);
     const downtimeRemaining = effectiveDowntime - downtimeSpent;
 
-    const pf2eSkills = Object.fromEntries(
-      Object.entries(CONFIG.PF2E?.skills || {}).map(([slug, data]) => [slug, game.i18n.localize(data.label)])
-    );
+    const pf2eSkills = {
+      ...Object.fromEntries(
+        Object.entries(CONFIG.PF2E?.skills || {}).map(([slug, data]) => [slug, game.i18n.localize(data.label)])
+      ),
+      lore: "Lore"
+    };
     const proficiencyRanks = {
       1: "Trained",
       2: "Expert",
@@ -1007,7 +1010,7 @@ export class ChronicleSheetApp extends HandlebarsApplicationMixin(ApplicationV2)
             id: foundry.utils.randomID(6),
             type: "earnIncome",
             name: "Earn Income",
-            skill: result.skill,
+            skill: result.skill in (CONFIG.PF2E?.skills || {}) ? result.skill : "lore",
             proficiency: result.proficiency,
             taskLevel: result.level,
             degree: result.degree,

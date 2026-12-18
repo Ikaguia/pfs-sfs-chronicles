@@ -115,8 +115,9 @@ This module was made with help from generative AI (namely Gemini). I am a softwa
 - Added many chronicles to the compendium.
 - When importing SF2e characters, the importer should no longer try to use PF2e chronicles, and vice versa.
 - Added PFS2E Printables support.
-- Added "Sync Chronicles to Campaign Notes" button. While the module is enabled, only the unlocked chronicle items will be displayed, while it's disabled, the list of adventures will also be displayed.
+- Added "Sync Chronicles to Campaign Notes" button. While the module is enabled, only the chronicle items will be displayed, while it's disabled, the list of adventures will also be displayed. Also added a checkbox to do this automatically when applying a chronicle.
 - Replaced Em-Dashes and similar characters in chronicles with regular hyphens, also applies to the importer.
 - Added "Reload fixed adventure data from compendium" button.
 - Changed "Export to Compendium" to "Update Compendium" when the chronicle already exists in the compendium.
 - Added "Society Summary", to gather information from all characters with the same OPID.
+- Earn income fixes.

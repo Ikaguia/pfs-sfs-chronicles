@@ -160,7 +160,16 @@ export function createChronicleForActor(actor, fixedTemplate = {}) {
 
   // Calculate initial derived gains
   const xpGained = typeConfig.xp ?? 4;
-  const currencyGained = Number(fixed.payoutTable?.[currentLevel]) || (sysConfig.treasureBundleGp[currentLevel] * sysConfig.currencyScale);
+  const defaultCurrencyPayout =
+    typeConfig.standardizedRewards !== undefined
+      ? (typeConfig.standardizedRewards[currentLevel] ?? 0) * sysConfig.currencyScale
+      : (sysConfig.treasureBundleGp[currentLevel] ?? 0) * sysConfig.currencyScale * (typeConfig.bundleCount ?? 10);
+  const rawPayout = fixed.payoutTable?.[currentLevel];
+  const currencyGained = Math.round(
+    ((rawPayout !== null && rawPayout !== undefined && rawPayout !== "")
+      ? Number(rawPayout)
+      : defaultCurrencyPayout) * 100
+  ) / 100;
   const currentFaction = actor.system?.pfs?.currentFaction;
   const rawMainGain = fixed.reputation?.mainFactionGain;
   const mainGain = (rawMainGain !== null && rawMainGain !== undefined && rawMainGain !== "") ? Number(rawMainGain) : (typeConfig.rep ?? 4);
@@ -244,7 +253,20 @@ Hooks.on("renderCharacterSheetPF2e", async (sheet, html, data) => {
   // Sort chronicles descending by Chronicle # (newest at top)
   const chronicles = foundry.utils
     .deepClone(rawChronicles)
-    .sort((a, b) => (Number(b.reporting?.chronicleNumber) || 0) - (Number(a.reporting?.chronicleNumber) || 0));
+    .sort((a, b) => (Number(b.reporting?.chronicleNumber) || 0) - (Number(a.reporting?.chronicleNumber) || 0))
+    .map((c) => {
+      const downtimeActivities = Array.isArray(c.reporting?.downtimeActivities)
+        ? c.reporting.downtimeActivities
+        : Object.values(c.reporting?.downtimeActivities || {});
+      const earnedIncome = downtimeActivities.reduce(
+        (sum, act) => sum + (act?.type === "earnIncome" ? (Number(act.earnedCurrency) || 0) : 0),
+        0
+      );
+      const currencyGained = Number(c.reporting?.currencyGained) || 0;
+      c.reporting = c.reporting || {};
+      c.reporting.totalCurrencyGained = Math.round((currencyGained + earnedIncome) * 100) / 100;
+      return c;
+    });
 
   const templateHtml = await foundry.applications.handlebars.renderTemplate(
     `modules/${MODULE_ID}/templates/actor-chronicle-section.hbs`,
@@ -798,10 +820,18 @@ async function toggleApplyChronicle(actor, chronicleId) {
   const currentNum = Number(reporting.chronicleNumber) || 0;
 
   const xpDelta = Number(reporting.xpGained) || 0;
-  const netCurrencyDelta =
+  const downtimeActivities = Array.isArray(reporting.downtimeActivities)
+    ? reporting.downtimeActivities
+    : Object.values(reporting.downtimeActivities || {});
+  const earnedIncomeTotal = downtimeActivities.reduce(
+    (sum, act) => sum + (act?.type === "earnIncome" ? (Number(act.earnedCurrency) || 0) : 0),
+    0
+  );
+  const netCurrencyDelta = Math.round((
     (Number(reporting.currencyGained) || 0) +
-    (Number(reporting.earnedIncome) || 0) -
-    (Number(reporting.currencySpent) || 0);
+    earnedIncomeTotal -
+    (Number(reporting.currencySpent) || 0)
+  ) * 100) / 100;
   const repEntries = Object.entries(reporting.reputationGained || {});
   const boonUuids = fixed.boons?.compendiumUuids || [];
 
@@ -828,12 +858,13 @@ async function toggleApplyChronicle(actor, chronicleId) {
   }
 
   if (!isApplied) {
+    const autoSyncNotes = Boolean(actor.getFlag(MODULE_ID, "autoSyncCampaignNotes"));
     const levelChangeLine =
       projectedLevel !== currentLevel
         ? `<li><strong>Level Up:</strong> Level ${currentLevel} &rarr; <strong>Level ${projectedLevel}</strong></li>`
         : "";
 
-    const confirmed = await foundry.applications.api.DialogV2.confirm({
+    const result = await foundry.applications.api.DialogV2.wait({
       window: { title: `Apply Chronicle #${currentNum}` },
       content: `
         <p>Apply rewards from <strong>#${currentNum} - ${Handlebars.escapeExpression(fixed.adventureName)}</strong> to <strong>${Handlebars.escapeExpression(actor.name)}</strong>?</p>
@@ -844,14 +875,46 @@ async function toggleApplyChronicle(actor, chronicleId) {
           ` + (isSF2e ? `` : `<li><strong>Reputation:</strong> ${repSummary}</li>
           `) + `<li><strong>Compendium Boons:</strong> ${boonUuids.length}</li>
         </ul>
+        <label style="display: flex; align-items: center; gap: 8px; margin-top: 10px; cursor: pointer;">
+          <input type="checkbox" name="autoSyncCampaignNotes" ${autoSyncNotes ? "checked" : ""} />
+          <span>Automatically sync Campaign Notes</span>
+        </label>
       `,
+      buttons: [
+        {
+          action: "apply",
+          label: "Yes",
+          icon: "fa-solid fa-check",
+          default: true,
+          callback: (_ev, button) => ({
+            confirmed: true,
+            autoSyncCampaignNotes: Boolean(button.form.elements.autoSyncCampaignNotes?.checked)
+          })
+        },
+        {
+          action: "cancel",
+          label: "No",
+          icon: "fa-solid fa-times",
+          callback: () => ({ confirmed: false })
+        }
+      ],
       rejectClose: false
     });
-    if (!confirmed) return;
+    if (!result?.confirmed) return;
+
+    // Persist the character's auto-sync preference
+    if (result.autoSyncCampaignNotes !== autoSyncNotes) {
+      await actor.setFlag(MODULE_ID, "autoSyncCampaignNotes", result.autoSyncCampaignNotes);
+    }
 
     await applyChronicleRewardsToActor(actor, chronicle, 1);
     chronicle.reporting.applied = true;
     await actor.setFlag(MODULE_ID, "chronicles", chronicles);
+
+    if (result.autoSyncCampaignNotes) {
+      await syncChroniclesToCampaignNotes(actor);
+    }
+
     ui.notifications.info(`Applied Chronicle #${currentNum}: ${fixed.adventureName}`);
 
     // Show combined popup for newly reached Faction Reputation tiers & Wayfinder eligibility
@@ -965,11 +1028,18 @@ async function applyChronicleRewardsToActor(actor, chronicle, direction) {
   }
 
   // 3. Currency (SF2e Credits or PF2e Coins)
-  const netCurrency =
-    ((Number(reporting.currencyGained) || 0) +
-      (Number(reporting.earnedIncome) || 0) -
-      (Number(reporting.currencySpent) || 0)) *
-    direction;
+  const downtimeActivities = Array.isArray(reporting.downtimeActivities)
+    ? reporting.downtimeActivities
+    : Object.values(reporting.downtimeActivities || {});
+  const earnedIncomeTotal = downtimeActivities.reduce(
+    (sum, act) => sum + (act?.type === "earnIncome" ? (Number(act.earnedCurrency) || 0) : 0),
+    0
+  );
+  const netCurrency = Math.round((
+    (Number(reporting.currencyGained) || 0) +
+    earnedIncomeTotal -
+    (Number(reporting.currencySpent) || 0)
+  ) * 100) / 100 * direction;
 
   if (netCurrency !== 0) {
     if (isSF2e && actor.inventory) {
