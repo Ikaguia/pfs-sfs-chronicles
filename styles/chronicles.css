@@ -824,3 +824,20 @@
 	font-size: 0.82rem;
 	border-bottom: 1px solid rgba(0, 0, 0, 0.12);
 }
+
+.icon-danger {
+	background: transparent;
+	border: none;
+	color: #dc2626;
+	cursor: pointer;
+}
+
+/* Hide adventure lists in Campaign Notes while the module is active, keeping Chronicle Items visible */
+[data-pfs-chronicles="true"] .pfs-chronicles-adventures {
+	display: none;
+}
+
+/* Hide the leading horizontal rule while the module is active if there are no Chronicle Items after it */
+[data-pfs-chronicles="true"]:not(:has(> ul)) .pfs-chronicles-hr {
+display: none;
+}

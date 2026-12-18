@@ -272,6 +272,12 @@ function activateSocietyTabListeners(societyTab, actor) {
     await promptPfsTrackerImport(actor);
   });
 
+  // 2C. Sync Campaign Notes with a managed <div data-pfs-chronicles="true"> section
+  header.find('[data-action="sync-campaign-notes"]').on("click", async (ev) => {
+    ev.preventDefault();
+    await syncChroniclesToCampaignNotes(actor);
+  });
+
   const list = societyTab.find(".chronicles-list");
   if (!list.length) return;
 
@@ -478,6 +484,114 @@ async function postChronicleToChat(actor, chronicle) {
     speaker: ChatMessage.getSpeaker({ actor }),
     content: enrichedContent
   });
+}
+
+/**
+ * Generates or updates a `<div data-pfs-chronicles="true">...</div>` block at the end
+ * of the Actor's Campaign Notes (`system.details.biography.campaignNotes`), grouping
+ * chronicles by type and listing all unlocked Chronicle Items & Keepsakes.
+ *
+ * @param {Actor} actor
+ */
+export async function syncChroniclesToCampaignNotes(actor) {
+  const isSF2e = game.system.id === "sf2e";
+  const sysConfig = isSF2e ? config.sf2e : config.pf2e;
+  const chronicles = (actor.getFlag(MODULE_ID, "chronicles") || [])
+    .slice()
+    .sort((a, b) => (Number(a.reporting?.chronicleNumber) || 0) - (Number(b.reporting?.chronicleNumber) || 0));
+
+  const sections = [
+    { key: "scenarios", label: "Scenarios:", types: ["scenario"] },
+    { key: "quests", label: "Quests:", types: ["quest1", "quest2", "quest"] },
+    { key: "bounties", label: "Bounties:", types: ["bounty"] },
+    { key: "oneshots", label: "One Shot:", types: ["oneshot"] },
+    { key: "aps", label: "Adventure Paths:", types: ["ap"] },
+    { key: "printables", label: "Printables:", types: ["printablesEncounter", "printablesAdventure"] }
+  ];
+
+  const grouped = Object.fromEntries(sections.map((s) => [s.key, []]));
+  const itemsList = [];
+
+  for (const c of chronicles) {
+    const fixed = c.fixed || {};
+    const typeLower = (fixed.type || "scenario").toLowerCase();
+    if (fixed.adventureName === "character creation") continue;
+
+    const section = sections.find((s) => s.types.includes(typeLower));
+    if (section) {
+      const idStr = fixed.adventureId ? `${Handlebars.escapeExpression(fixed.adventureId)}: ` : "";
+      const nameEsc = Handlebars.escapeExpression(fixed.adventureName || "Unnamed Adventure");
+      const linkHtml = fixed.storeUrl
+        ? `<a href="${Handlebars.escapeExpression(fixed.storeUrl)}">${nameEsc}</a>`
+        : nameEsc;
+      grouped[section.key].push(`    <li>\n        <p>${idStr}${linkHtml}</p>\n    </li>`);
+    }
+
+    // Collect unlocked items
+    const rawItems = Array.isArray(fixed.items) ? fixed.items : Object.values(fixed.items || {});
+    for (const item of rawItems) {
+      if (!item?.uuid) continue;
+      const doc = await fromUuid(item.uuid).catch(() => null);
+      const name = doc?.name ?? item.customName ?? "Unknown Item";
+      const level = doc?.system?.level?.value;
+      const price = doc?.system?.price?.value?.toString();
+      const details = [];
+      if (level !== undefined && level !== "") details.push(`item ${level}`);
+      if (price) details.push(price);
+      if (item.note) details.push(Handlebars.escapeExpression(item.note));
+      const detailStr = details.length ? ` (${details.join("; ")})` : "";
+      itemsList.push(`    <li>\n        <p>@UUID[${item.uuid}]{${Handlebars.escapeExpression(name)}}${detailStr}</p>\n    </li>`);
+    }
+
+    // Collect keepsakes
+    const rawKeepsakes = Array.isArray(fixed.keepsakes) ? fixed.keepsakes : Object.values(fixed.keepsakes || {});
+    for (const ks of rawKeepsakes) {
+      if (!ks?.uuid) continue;
+      const doc = await fromUuid(ks.uuid).catch(() => null);
+      const name = doc?.name ?? ks.customName ?? "Unknown Item";
+      const level = doc?.system?.level?.value;
+      const price = doc?.system?.price?.value?.toString();
+      const details = [];
+      if (level !== undefined && level !== "") details.push(`item ${level}`);
+      if (price) details.push(price);
+      if (ks.note) details.push(Handlebars.escapeExpression(ks.note));
+      if (ks.maxPurchases) details.push(`limit ${ks.maxPurchases}`);
+      const detailStr = details.length ? ` (${details.join("; ")})` : "";
+      itemsList.push(`    <li>\n        <p>@UUID[${ks.uuid}]{${Handlebars.escapeExpression(name)}}${detailStr}</p>\n    </li>`);
+    }
+  }
+
+  const blockParts = [];
+  const adventureParts = [];
+  for (const s of sections) {
+    if (!grouped[s.key].length) continue;
+    adventureParts.push(`<p><strong>${s.label}</strong></p>\n<ul>\n${grouped[s.key].join("\n")}\n</ul>`);
+  }
+
+  if (adventureParts.length) {
+    blockParts.push(`<div class="pfs-chronicles-adventures">\n${adventureParts.join("\n")}\n</div>`);
+  }
+
+  if (itemsList.length) {
+    blockParts.push(`<p><strong>Chronicle Items:</strong></p>\n<ul>\n${itemsList.join("\n")}\n</ul>`);
+  }
+
+  const currentNotes = actor.system?.details?.biography?.campaignNotes || "";
+  const existingRegex = /<div\s+data-pfs-chronicles="true"[^>]*>[\s\S]*?<\/div>/i;
+  const hasExisting = existingRegex.test(currentNotes);
+  const textBefore = hasExisting
+    ? currentNotes.split(existingRegex)[0].trim()
+    : currentNotes.trim();
+  const hrPrefix = textBefore && blockParts.length ? `<hr class="pfs-chronicles-hr" />\n` : "";
+
+  const sectionHtml = `<div data-pfs-chronicles="true">\n${hrPrefix}${blockParts.join("\n")}\n</div>`;
+
+  const updatedNotes = hasExisting
+    ? currentNotes.replace(existingRegex, sectionHtml)
+    : `${currentNotes.trim()}${currentNotes.trim() ? "\n\n" : ""}${sectionHtml}`;
+
+  await actor.update({ "system.details.biography.campaignNotes": updatedNotes });
+  ui.notifications.info(`Updated Campaign Notes (${sysConfig.societyShort} Chronicles) for ${actor.name}.`);
 }
 
 /**
@@ -805,6 +919,7 @@ async function applyChronicleRewardsToActor(actor, chronicle, direction) {
       } else if (netCurrency < 0 && typeof actor.inventory.removeCoins === "function") {
         await actor.inventory.removeCoins(netCurrency);
       }
+      updates["system.currency.credits"] = Math.max(0, (Number(actor.inventory.coins.credits) || 0) + netCurrency);
     } else if (actor.inventory) {
       const CoinsCls = game.pf2e?.coins?.Coins ?? actor.inventory.coins?.constructor;
       if (netCurrency > 0 && typeof actor.inventory.addCoins === "function") {
